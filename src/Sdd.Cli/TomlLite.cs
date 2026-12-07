@@ -390,13 +390,25 @@ public static class TomlLite
     {
         if (current is null) return;
 
-        current = key switch
+        if (key.StartsWith("uctesttraceability.", StringComparison.OrdinalIgnoreCase))
+        {
+            var subKey = key.Substring("uctesttraceability.".Length);
+            var traceability = current.UcTestTraceability ?? new UcTraceabilityConfig();
+            traceability = subKey.ToLowerInvariant() switch
+            {
+                "level" => traceability with { Level = value.ToLowerInvariant() },
+                "testspath" => traceability with { TestsPath = value },
+                _ => traceability
+            };
+            current = current with { UcTestTraceability = traceability };
+            return;
+        }
+
+        current = key.ToLowerInvariant() switch
         {
             "noexistenceonlyverify" => current with { NoExistenceOnlyVerify = value.ToLowerInvariant() },
             _ => current
         };
-
-        // ucTestTraceability is an inline table, handled separately
     }
 
     private static void ApplyQaPair(string key, string value, ref QaConfig? current)

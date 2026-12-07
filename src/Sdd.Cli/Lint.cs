@@ -85,6 +85,13 @@ public static class Lint
             CheckSpecRefs(relPath, lines, fences, existingSpecs, findings, ref checks);
             CheckMagicNumbers(relPath, lines, fences, findings, ref checks);
             CheckLanguage(relPath, lines, fences, findings, ref checks, meta.EffectiveLang);
+
+            // P4: nouvelles règles de lint
+            if (relPath.Equals("SPRINT.md", StringComparison.OrdinalIgnoreCase) || relPath.Equals("SPRINTS-ARCHIVE.md", StringComparison.OrdinalIgnoreCase))
+            {
+                CheckNoExistenceOnlyVerify(relPath, lines, fences, findings, ref checks, meta.LintRules);
+                CheckUcTestTraceability(relPath, lines, fences, findings, ref checks, meta.LintRules, root);
+            }
         }
 
         // waivers
@@ -533,6 +540,123 @@ public static class Lint
             {
                 findings.Add(new Finding(Sev.Warning, "SDD-L006", "magic numbers dans snippets code",
                     [$"{rel} [{lang}] : {string.Join(", ", magic.Distinct().Take(6))}"]));
+            }
+        }
+    }
+
+    private static void CheckNoExistenceOnlyVerify(string rel, string[] lines, bool[] fences, List<Finding> findings, ref int checks, LintRulesConfig? lintRules)
+    {
+        if (lintRules is null) return;
+        var level = lintRules.NoExistenceOnlyVerify.ToLowerInvariant();
+        if (level == "off") return;
+
+        checks++;
+        var verifyRegex = new Regex(@"^\s*-\s*\[x?\]\s*\*\*T-\d+\*\*.*?\|\s*verify:\s*(.+?)(?:\s*<!--|$)", RegexOptions.IgnoreCase);
+        var existenceOnlyPatterns = new[]
+        {
+            @"\btest\s+-f\b",
+            @"\btest\s+-d\b",
+            @"\[\s*-f\b",
+            @"\[\s*-d\b",
+        };
+
+        for (int i = 0; i < lines.Length; i++)
+        {
+            if (fences[i]) continue;
+            var m = verifyRegex.Match(lines[i]);
+            if (!m.Success) continue;
+
+            string verifyCmd = m.Groups[1].Value.Trim();
+            bool isExistenceOnly = true;
+            foreach (var pattern in existenceOnlyPatterns)
+            {
+                if (Regex.IsMatch(verifyCmd, pattern, RegexOptions.IgnoreCase))
+                {
+                    // Check if there's more than just existence checks
+                    string rest = verifyCmd;
+                    foreach (var p in existenceOnlyPatterns)
+                    {
+                        rest = Regex.Replace(rest, p, "", RegexOptions.IgnoreCase);
+                    }
+                    rest = rest.Trim(' ', ';', '&', '|');
+                    if (rest.Length > 0)
+                    {
+                        isExistenceOnly = false;
+                        break;
+                    }
+                }
+            }
+
+            if (isExistenceOnly && !string.IsNullOrWhiteSpace(verifyCmd))
+            {
+                var sev = level == "error" ? Sev.Error : Sev.Warning;
+                findings.Add(new Finding(sev, "SDD-L009", "vérification d'existence seule",
+                    [$"{rel}: tâche avec verify d'existence seule — ajouter une vérification exécutable (build/test/lint)"]));
+            }
+        }
+    }
+
+    private static void CheckUcTestTraceability(string rel, string[] lines, bool[] fences, List<Finding> findings, ref int checks, LintRulesConfig? lintRules, string root)
+    {
+        if (lintRules is null || lintRules.UcTestTraceability is null) return;
+        var traceability = lintRules.UcTestTraceability;
+        var level = traceability.Level.ToLowerInvariant();
+        if (level == "off") return;
+
+        checks++;
+
+        // Collect all UC-* references in this file
+        var ucRefs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var ucRegex = new Regex(@"UC-[A-Za-z0-9-]+", RegexOptions.Compiled);
+        for (int i = 0; i < lines.Length; i++)
+        {
+            if (fences[i]) continue;
+            foreach (Match m in ucRegex.Matches(lines[i]))
+            {
+                ucRefs.Add(m.Value);
+            }
+        }
+
+        if (ucRefs.Count == 0) return;
+
+        // Search for UC references in test files
+        string testsPath = traceability.TestsPath;
+        if (!Path.IsPathRooted(testsPath))
+        {
+            testsPath = Path.Combine(root, testsPath);
+        }
+
+        if (!Directory.Exists(testsPath))
+        {
+            return; // pas de dossier de tests, on ne peut pas vérifier
+        }
+
+        var testFiles = Directory.GetFiles(testsPath, "*.cs", SearchOption.AllDirectories);
+        var testContent = new StringBuilder();
+        foreach (var file in testFiles)
+        {
+            try
+            {
+                testContent.Append(File.ReadAllText(file));
+            }
+            catch { }
+        }
+        string allTests = testContent.ToString();
+
+        foreach (var uc in ucRefs)
+        {
+            // Accept both hyphen and underscore: UC-AUTH-01 / UC_AUTH_01
+            string ucNormalized = uc.Replace('-', '_');
+            string ucAlt = uc.Replace('_', '-');
+            bool found = allTests.Contains(uc, StringComparison.OrdinalIgnoreCase) ||
+                         allTests.Contains(ucNormalized, StringComparison.OrdinalIgnoreCase) ||
+                         allTests.Contains(ucAlt, StringComparison.OrdinalIgnoreCase);
+
+            if (!found)
+            {
+                var sev = traceability.Level.ToLowerInvariant() == "error" ? Sev.Error : Sev.Warning;
+                findings.Add(new Finding(sev, "SDD-L010", "UC sans traçabilité dans les tests",
+                    [$"{rel}: UC « {uc} » référencé mais introuvable dans {traceability.TestsPath} (accepte tiret ou underscore)"]));
             }
         }
     }
