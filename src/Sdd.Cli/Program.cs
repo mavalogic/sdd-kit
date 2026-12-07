@@ -73,6 +73,8 @@ public static class Program
             "sprint" => Agile.SprintRun(root, args[1..]),
             "task" => Agile.TaskRun(root, args[1..]),
             "next" => Agile.NextRun(root, args[1..]),
+            "qa" => QaCmd(root, args[1..]),
+            "epic" => EpicCmd(root, args[1..]),
             "harness" => Harness.Run(root, args[1..]),
             "mcp" => McpServer.Run(root),
             "--version" or "-v" => PrintVersion(),
@@ -103,6 +105,39 @@ public static class Program
         }
 
         return Status.Run(root, json: args.Contains("--json"));
+    }
+
+    private static int QaCmd(string root, string[] args)
+    {
+        var meta = TomlLite.Load(root);
+        return Qa.QaRun(root, meta, args);
+    }
+
+    private static int EpicCmd(string root, string[] args)
+    {
+        if (args.Length == 0)
+        {
+            Err("usage: sdd epic close <EPIC-ID>");
+            return 1;
+        }
+
+        if (args[0] != "close" || args.Length != 2)
+        {
+            Err("usage: sdd epic close <EPIC-ID>");
+            return 1;
+        }
+
+        var meta = TomlLite.Load(root);
+        string epicId = args[1].ToUpperInvariant();
+
+        if (Qa.HasBlockingFindings(root, meta, epicId))
+        {
+            Console.Error.WriteLine($"  ✖ epic close bloqueado: hay constataciones QA abiertas en severidades bloqueantes para {epicId}");
+            return 1;
+        }
+
+        Console.WriteLine($"  ✔ {epicId} puede cerrarse (sin constataciones QA bloqueantes)");
+        return 0;
     }
 
     private static int UnknownCommand(string cmd)

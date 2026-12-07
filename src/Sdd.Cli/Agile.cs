@@ -1551,6 +1551,33 @@ public static class Agile
                 w.WriteNumber("progressPct", sprint.IsActive ? pct : 0);
                 w.WriteEndObject();
                 w.WriteNumber("lintErrors", lintErrors);
+                // QA Summary
+                var qaBufJson = new StringWriter();
+                Qa.QaSummaryForStatus(root, meta, qaBufJson);
+                string qaOutputJson = qaBufJson.ToString().Trim();
+                bool qaActiveJson = false;
+                int openP0Json = 0, openP1Json = 0, openP2Json = 0, resolvedJson = 0;
+                if (qaOutputJson.StartsWith("qa:"))
+                {
+                    var parts = qaOutputJson.Split(' ');
+                    foreach (var p in parts)
+                    {
+                        if (p.StartsWith("active=")) qaActiveJson = p.EndsWith("true", StringComparison.OrdinalIgnoreCase);
+                        else if (p.StartsWith("openP0=")) int.TryParse(p[7..], out openP0Json);
+                        else if (p.StartsWith("openP1=")) int.TryParse(p[7..], out openP1Json);
+                        else if (p.StartsWith("openP2=")) int.TryParse(p[7..], out openP2Json);
+                        else if (p.StartsWith("resolved=")) int.TryParse(p[9..], out resolvedJson);
+                    }
+                }
+                w.WritePropertyName("qa");
+                w.WriteStartObject();
+                w.WriteBoolean("active", qaActiveJson);
+                w.WriteNumber("openP0", openP0Json);
+                w.WriteNumber("openP1", openP1Json);
+                w.WriteNumber("openP2", openP2Json);
+                w.WriteNumber("resolved", resolvedJson);
+                w.WriteEndObject();
+
                 w.WriteEndObject();
             }));
             return 0;
@@ -1583,6 +1610,28 @@ public static class Agile
 
         writer.WriteLine('├' + new string('─', Inner) + '┤');
         string sprintLabel = sprint.IsActive ? $"{sprint.Id} · {sprint.Goal}" : "—";
+        // QA Summary
+        var qaBuf = new StringWriter();
+        Qa.QaSummaryForStatus(root, meta, qaBuf);
+        string qaOutput = qaBuf.ToString().Trim();
+        bool qaActive = false;
+        int openP0 = 0, openP1 = 0, openP2 = 0, resolved = 0;
+        if (qaOutput.StartsWith("qa:"))
+        {
+            var parts = qaOutput.Split(' ');
+            foreach (var p in parts)
+            {
+                if (p.StartsWith("active=")) qaActive = p.EndsWith("true", StringComparison.OrdinalIgnoreCase);
+                else if (p.StartsWith("openP0=")) int.TryParse(p[7..], out openP0);
+                else if (p.StartsWith("openP1=")) int.TryParse(p[7..], out openP1);
+                else if (p.StartsWith("openP2=")) int.TryParse(p[7..], out openP2);
+                else if (p.StartsWith("resolved=")) int.TryParse(p[9..], out resolved);
+            }
+        }
+        string qaLabel = ui switch { "en" => "QA", "es" => "QA", _ => "QA" };
+        string qaValue = $"active={qaActive.ToString().ToLower()} openP0={openP0} openP1={openP1} openP2={openP2} resolved={resolved}";
+        writer.WriteLine(Row(CountRow(qaLabel, openP0 + openP1 + openP2 + resolved, qaValue)));
+
         writer.WriteLine(Row(SprintRow(sprintLabel, sprint.IsActive ? pct : -1)));
         if (alerts.Count > 0)
         {
