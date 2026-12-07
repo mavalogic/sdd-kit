@@ -544,14 +544,14 @@ public static class Lint
         }
     }
 
-    private static void CheckNoExistenceOnlyVerify(string rel, string[] lines, bool[] fences, List<Finding> findings, ref int checks, LintRulesConfig? lintRules)
+    internal static void CheckNoExistenceOnlyVerify(string rel, string[] lines, bool[] fences, List<Finding> findings, ref int checks, LintRulesConfig? lintRules)
     {
         if (lintRules is null) return;
         var level = lintRules.NoExistenceOnlyVerify.ToLowerInvariant();
         if (level == "off") return;
 
         checks++;
-        var verifyRegex = new Regex(@"^\s*-\s*\[x?\]\s*\*\*T-\d+\*\*.*?\|\s*verify:\s*(.+?)(?:\s*<!--|$)", RegexOptions.IgnoreCase);
+        var verifyRegex = new Regex(@"^\s*-\s*\[\s*x?\s*\]\s*\*\*T-\d+\*\*.*?\|\s*verify:\s*(.+?)(?:\s*<!--|$)", RegexOptions.IgnoreCase);
         var existenceOnlyPatterns = new[]
         {
             @"\btest\s+-f\b",
@@ -573,11 +573,14 @@ public static class Lint
                 if (Regex.IsMatch(verifyCmd, pattern, RegexOptions.IgnoreCase))
                 {
                     // Check if there's more than just existence checks
+                    // Remove the existence check patterns and see if only whitespace/args remain
                     string rest = verifyCmd;
                     foreach (var p in existenceOnlyPatterns)
                     {
                         rest = Regex.Replace(rest, p, "", RegexOptions.IgnoreCase);
                     }
+                    // Remove test command arguments (filenames, etc.) - they're part of the same command
+                    rest = Regex.Replace(rest, @"\s+\S+", "");
                     rest = rest.Trim(' ', ';', '&', '|');
                     if (rest.Length > 0)
                     {
@@ -596,7 +599,7 @@ public static class Lint
         }
     }
 
-    private static void CheckUcTestTraceability(string rel, string[] lines, bool[] fences, List<Finding> findings, ref int checks, LintRulesConfig? lintRules, string root)
+    internal static void CheckUcTestTraceability(string rel, string[] lines, bool[] fences, List<Finding> findings, ref int checks, LintRulesConfig? lintRules, string root)
     {
         if (lintRules is null || lintRules.UcTestTraceability is null) return;
         var traceability = lintRules.UcTestTraceability;

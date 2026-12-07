@@ -1081,6 +1081,13 @@ public static class Agile
 
             CheckEpicRefs(relPath, lines, fences, existingEpics, findings, ref checks);
             CheckLanguage(relPath, lines, fences, findings, ref checks, meta.EffectiveLang);
+
+            // P4: nouvelles règles de lint
+            if (relPath.Equals("SPRINT.md", StringComparison.OrdinalIgnoreCase) || relPath.Equals("SPRINTS-ARCHIVE.md", StringComparison.OrdinalIgnoreCase))
+            {
+                Lint.CheckNoExistenceOnlyVerify(relPath, lines, fences, findings, ref checks, meta.LintRules);
+                Lint.CheckUcTestTraceability(relPath, lines, fences, findings, ref checks, meta.LintRules, root);
+            }
         }
 
         // waivers
