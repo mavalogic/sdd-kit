@@ -6,7 +6,7 @@ Spec: `docs/specs/SPEC-OUTIL-SDD.md` (v1.1, FR) · Licencia MIT · herramienta `
 
 > **Manuales**: [Manual en Español](docs/MANUAL.es.md) · [English Manual](docs/MANUAL.md) · [Manuel en Français](docs/MANUAL.fr.md) · [`README.md`](README.md) · [`README.fr.md`](README.fr.md).
 
-![Flujo SDD-Kit v1.3 (ES)](docs/assets/infographic-es.jpg)
+![Flujo SDD-Kit (ES)](docs/assets/infographic-es.jpg)
 
 ## Por qué los equipos adoptan `sdd-kit`
 

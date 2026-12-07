@@ -1,6 +1,6 @@
 # User Manual — SDD-Kit
 
-![SDD-Kit v1.3 Infographic (EN)](assets/infographic-en.jpg)
+![SDD-Kit Infographic (EN)](assets/infographic-en.jpg)
 
 > **Verifiable intent in Git, without waterfall bureaucracy.**
 > SDD-Kit turns human↔AI development discipline into CLI- and CI-enforced repository infrastructure, with **zero NuGet dependencies** and built-in **English (`en`), French (`fr`), and Spanish (`es`)** support.

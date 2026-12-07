@@ -6,7 +6,7 @@ Spec : `docs/specs/SPEC-OUTIL-SDD.md` (v1.1, FR) · Licence MIT · outil `dotnet
 
 > **Manuels** : [Manuel en Français](docs/MANUAL.fr.md) · [English Manual](docs/MANUAL.md) · [Manual en Español](docs/MANUAL.es.md) · [`README.md`](README.md) · [`README.es.md`](README.es.md).
 
-![Flux SDD-Kit v1.3 (FR)](docs/assets/infographic-fr.jpg)
+![Flux SDD-Kit (FR)](docs/assets/infographic-fr.jpg)
 
 ## Pourquoi les équipes adoptent `sdd-kit`
 
