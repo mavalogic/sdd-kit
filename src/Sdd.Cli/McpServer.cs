@@ -73,7 +73,7 @@ public static class McpServer
 
     private static string BuildInitialize(JsonElement id)
     {
-        string version = typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "1.3.0";
+        string version = typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "1.4.0";
         return WriteJson(w =>
         {
             w.WriteStartObject();

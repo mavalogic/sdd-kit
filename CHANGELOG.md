@@ -3,6 +3,19 @@
 All notable changes to `sdd` (SDD-Kit CLI) are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/) (decision D5).
 
+## [1.4.0] - 2026-12-07
+### Added
+- **Quality Gates en deux couches (`[gates].onTaskDone`)** : `sdd task done <T-ID>` exécute d'abord le `verify:` de la tâche (Couche 1), puis les gates globaux configurés dans `sdd.toml` (Couche 2) avec blocage fail-fast sur `required = true`.
+- **Gates de clôture de sprint (`[gates].onSprintClose` & `requireCleanGitOnSprintClose`)** : `sdd sprint close` valide que le dépôt git est propre et exécute les gates de clôture avant archivage (rollback intact en cas d'échec).
+- **Moteur `impactRules`** : sélection dynamique des commandes selon `git status --porcelain` avec glob matching, option `only = true`, `skipDefaultOnTaskDone = true` et déduplication des commandes.
+- **Nouvelles règles statiques `[lintRules]`** : `noExistenceOnlyVerify` (`off|warn|error`) pour détecter les `verify:` qui ne testent qu'une existence de fichier, et `ucTestTraceability` (`level`, `testsPath`) pour vérifier la traçabilité `UC-*` ↔ tests.
+- **Cycle QA formel (`sdd qa`) & blocage d'épique** : `sdd qa start|add|resolve|status|close` avec constatations `DISC-*` dans `docs/QA_FINDINGS.md`, blocage de `sdd epic close` si des constatations `P0`/`P1` (`blockingSeverities`) sont ouvertes, et résumé QA intégré dans `sdd status`.
+- **Dogfooding & documentation trilingue** : `[gates]`, `[lintRules]` et `[qa]` activés dans `sdd.toml` du dépôt lui-même, et manuels FR/EN/ES + README mis à jour.
+### Fixed
+- Suppression des traces `[DEBUG TaskDone]` résiduelles sur `stderr` dans `Agile.TaskDone`.
+- Tests T57/T58 rendus autonomes en CI (ne dépendent plus d'un binaire global `sdd` dans `PATH`).
+- CI/Release (v1.3.1–v1.3.3) : migration runner macOS vers `macos-latest` et Trusted Publishing NuGet (`lucasteach`).
+
 ## [1.3.0] - 2026-11-29
 ### Added
 - **Vérification exécutable réelle** : `sdd task done <T-ID>` exécute désormais la commande `verify:` déclarée sur la tâche, bloque la clôture si elle échoue et horodate la preuve (`<!-- verified: YYYY-MM-DD -->`) si elle passe (`--no-verify` explicite disponible). Nouvelle commande `sdd task verify <T-ID>` pour tester sans clôturer.

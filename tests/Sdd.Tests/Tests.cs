@@ -785,7 +785,7 @@ public static class Tests
         string v2 = Capture(Directory.GetCurrentDirectory(), "-v");
         Check(v1.Contains($"sdd {attendue}", StringComparison.Ordinal), $"--version → sdd {attendue}");
         Check(v2.Contains($"sdd {attendue}", StringComparison.Ordinal), "-v idem (aucune littérale dupliquée)");
-        Check(attendue == "1.3.0", "l'assembly est bien 1.3.0 (garde anti-dérive du csproj)");
+        Check(attendue == "1.4.0", "l'assembly est bien 1.4.0 (garde anti-dérive du csproj)");
         Check(v1.Contains("doctrine v1.1", StringComparison.Ordinal), "pin doctrine affiché");
     }
 
@@ -1693,7 +1693,7 @@ onSprintClose = [
 [gates]
 requireCleanGitOnSprintClose = true
 onSprintClose = [
-  { name = ""sdd-lint"", command = ""sdd lint"", required = true },
+  { name = ""sdd-lint"", command = ""echo sdd-lint-ok"", required = true },
   { name = ""failing-gate"", command = ""exit 1"", required = true }
 ]";
         File.WriteAllText(Path.Combine(dir2, "sdd.toml"), toml2);
@@ -1706,7 +1706,6 @@ onSprintClose = [
         Git.Run(dir2, "commit", "-m", "chore: commit avant sprint close");
 
         var (exit2, output2) = RunCli(dir2, "sprint", "close");
-                        System.Console.WriteLine(output2);
         Check(exit2 != 0, "sprint close échoue car gate requis échoue");
         Check(output2.Contains("✔ git status --porcelain : répertoire propre", StringComparison.Ordinal), "Git clean OK");
         Check(output2.Contains("✔ gate: sdd-lint OK", StringComparison.Ordinal), "sdd-lint OK");
@@ -1732,7 +1731,7 @@ onSprintClose = [
 [gates]
 requireCleanGitOnSprintClose = true
 onSprintClose = [
-  { name = ""sdd-lint"", command = ""sdd lint"", required = true },
+  { name = ""sdd-lint"", command = ""echo sdd-lint-ok"", required = true },
   { name = ""optional-gate"", command = ""exit 1"", required = false }
 ]";
         File.WriteAllText(Path.Combine(dir3, "sdd.toml"), toml3);
@@ -1794,7 +1793,7 @@ onSprintClose = [
             "  { name = \"\"full-test\"\", command = \"\"echo full-test\"\", required = true }",
             "]",
             "impactRules = [",
-            "  { name = \"\"docs-only\"\", match = [\"docs/**\", \"*.md\"], only = true, skipDefaultOnTaskDone = true, run = [\"sdd lint\"] }",
+            "  { name = \"\"docs-only\"\", match = [\"docs/**\", \"*.md\"], only = true, skipDefaultOnTaskDone = true, run = [\"echo sdd-lint-ok\"] }",
             "]"
         });
         File.WriteAllText(Path.Combine(dir1, "sdd.toml"), Read(Path.Combine(dir1, "sdd.toml")) + "\n" + toml1);
@@ -1811,7 +1810,7 @@ onSprintClose = [
         var (exit1, output1) = RunCli(dir1, "task", "done", "T-01");
         Check(exit1 == 0, "docs-only: task done réussit");
         Check(output1.Contains("✔ impact rule activée : docs-only", StringComparison.Ordinal), "docs-only rule activée");
-        Check(output1.Contains("✔ impact: sdd lint OK", StringComparison.Ordinal), "sdd lint exécuté");
+        Check(output1.Contains("✔ impact: echo sdd-lint-ok OK", StringComparison.Ordinal), "sdd lint exécuté");
         Check(!output1.Contains("gate: full-test"), "full-test SKIPPÉ (skipDefaultOnTaskDone)");
 
         // Test 2: shared-contracts rule sans only (match sur au moins un fichier)
