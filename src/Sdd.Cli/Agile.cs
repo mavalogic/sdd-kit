@@ -30,6 +30,141 @@ public static class Agile
 
     private static readonly string[] AllowedNonUcTags = { "bug", "chore", "tech" };
 
+    /// <summary>Moteur d'évaluation des règles d'impact croisé (F3).</summary>
+    private sealed class ImpactEngine
+    {
+        private readonly string _root;
+        private readonly TextWriter _writer;
+
+        public ImpactEngine(string root, TextWriter writer)
+        {
+            _root = root;
+            _writer = writer;
+        }
+
+        /// <summary>
+        /// Évalue les impactRules et retourne la liste des commandes à exécuter (dédupliquées).
+        /// Retourne aussi un booléen indiquant si on doit skip les gates onTaskDone par défaut.
+        /// </summary>
+        public (List<string> Commands, bool SkipDefaultOnTaskDone) Evaluate(List<ImpactRuleConfig> rules)
+        {
+            if (rules.Count == 0)
+                return (new List<string>(), false);
+
+            // Obtenir les fichiers modifiés : git status --porcelain (staged + unstaged + untracked non ignorés)
+            var (exit, output) = RunShell(_root, "git status --porcelain");
+            if (exit != 0)
+            {
+                _writer.WriteLine($"  ⚠ git status --porcelain échoué (exit {exit}) — impact rules ignorées");
+                return (new List<string>(), false);
+            }
+
+            var modifiedFiles = new List<string>();
+            foreach (string line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            {
+                // Format: "XY PATH" où XY = status, PATH = chemin
+                if (line.Length >= 3)
+                {
+                    string path = line[3..].Trim();
+                    if (path.Length > 0)
+                        modifiedFiles.Add(path);
+                }
+            }
+
+            if (modifiedFiles.Count == 0)
+            {
+                _writer.WriteLine($"  ℹ Aucun fichier modifié détecté — impact rules non évaluées");
+                return (new List<string>(), false);
+            }
+
+            _writer.WriteLine($"  ℹ Fichiers modifiés détectés : {string.Join(", ", modifiedFiles)}");
+
+            var triggeredRules = new List<ImpactRuleConfig>();
+            bool skipDefault = false;
+
+            foreach (var rule in rules)
+            {
+                bool matches = EvaluateRule(rule, modifiedFiles);
+                if (matches)
+                {
+                    triggeredRules.Add(rule);
+                    _writer.WriteLine($"  ✔ impact rule activée : {rule.Name} (match sur {rule.Match.Count} pattern(s))");
+                    if (rule.SkipDefaultOnTaskDone)
+                        skipDefault = true;
+                }
+            }
+
+            if (triggeredRules.Count == 0)
+            {
+                _writer.WriteLine($"  ℹ Aucune impact rule ne correspond aux fichiers modifiés");
+                return (new List<string>(), false);
+            }
+
+            // Déduplication des commandes (ordre préservé, première occurrence gagne)
+            var commands = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var rule in triggeredRules)
+            {
+                foreach (string cmd in rule.Run)
+                {
+                    if (seen.Add(cmd))
+                        commands.Add(cmd);
+                }
+            }
+
+            return (commands, skipDefault);
+        }
+
+        private bool EvaluateRule(ImpactRuleConfig rule, List<string> modifiedFiles)
+        {
+            if (rule.Only)
+            {
+                // "only: true" = la règle s'applique SEULEMENT SI TOUS les fichiers modifiés matchent
+                // (ex: docs-only = seulement si tous les fichiers sont dans docs/**)
+                foreach (string file in modifiedFiles)
+                {
+                    bool fileMatches = false;
+                    foreach (string pattern in rule.Match)
+                    {
+                        if (MatchGlob(file, pattern))
+                        {
+                            fileMatches = true;
+                            break;
+                        }
+                    }
+                    if (!fileMatches)
+                        return false; // au moins un fichier ne match pas
+                }
+                return true; // tous les fichiers matchent au moins un pattern
+            }
+            else
+            {
+                // "only: false" (défaut) = la règle s'applique SI AU MOINS UN fichier modifié matche
+                foreach (string file in modifiedFiles)
+                {
+                    foreach (string pattern in rule.Match)
+                    {
+                        if (MatchGlob(file, pattern))
+                            return true;
+                    }
+                }
+                return false;
+            }
+        }
+
+        /// <summary>Matching glob simple (supporte **, *, ?).</summary>
+        private static bool MatchGlob(string path, string pattern)
+        {
+            // Convertir le pattern glob en regex
+            string regexPattern = "^" + Regex.Escape(pattern)
+                .Replace("\\*\\*", ".*")  // ** -> .*
+                .Replace("\\*", "[^/]*")  // * -> [^/]* (ne traverse pas les dossiers)
+                .Replace("\\?", ".")      // ? -> .
+                + "$";
+            return Regex.IsMatch(path, regexPattern, RegexOptions.IgnoreCase);
+        }
+    }
+
     // ---------- sdd backlog ----------
 
     public static int BacklogRun(string root, string[] args, TextWriter? writer = null)
@@ -773,13 +908,44 @@ public static class Agile
             writer.WriteLine($"  ⚠ verify ignoré (--no-verify) pour {taskId}");
         }
 
-        // Couche 2 — Gates globaux (gates.onTaskDone)
+        // Couche 1.5 — Règles d'impact croisé (gates.impactRules)
         var meta = TomlLite.Load(root);
-        System.Console.Error.WriteLine($"[DEBUG Agile] OnTaskDone count: {meta.OnTaskDone.Count}");
-        foreach (var gate in meta.OnTaskDone)
+        if (meta.ImpactRules.Count > 0)
         {
-            System.Console.Error.WriteLine($"[DEBUG Agile] Gate: name={gate.Name}, command={gate.Command}, required={gate.Required}");
+            var engine = new ImpactEngine(root, writer);
+            var (impactCommands, skipDefault) = engine.Evaluate(meta.ImpactRules);
+            if (impactCommands.Count > 0)
+            {
+                writer.WriteLine($"  ℹ Exécution de {impactCommands.Count} commande(s) d'impact :");
+                foreach (string cmd in impactCommands)
+                {
+                    var (iExit, iOut) = RunShell(root, cmd);
+                    if (iExit == 0)
+                    {
+                        writer.WriteLine($"  ✔ impact: {cmd} OK");
+                    }
+                    else
+                    {
+                        writer.WriteLine($"  ✖ impact: {cmd} ÉCHEC (exit {iExit})");
+                        EmitTail(writer, iOut);
+                        writer.WriteLine($"  → {taskId} reste OUVERTE ([ ]) dans docs/SPRINT.md (commande d'impact échouée).");
+                        return 1;
+                    }
+                }
+            }
+            if (skipDefault)
+            {
+                writer.WriteLine($"  ℹ Skip des gates onTaskDone par défaut (skipDefaultOnTaskDone=true)");
+                // Skip Couche 2 entirely
+                string baseLineSkip = Regex.Replace(lines[foundIdx], @"\s*<!--\s*verified:.*?-->\s*$", "");
+                lines[foundIdx] = "- [x]" + baseLineSkip[5..] + evidence;
+                Program.Write(root, sprintPath, string.Join("\n", lines) + "\n");
+                writer.WriteLine($"  terminé {taskId} → [x] dans docs/SPRINT.md");
+                return 0;
+            }
         }
+
+        // Couche 2 — Gates globaux (gates.onTaskDone)
         if (meta.OnTaskDone.Count > 0)
         {
             foreach (var gate in meta.OnTaskDone)

@@ -76,6 +76,7 @@ public static class Tests
             Test_Task_ExecutableVerify(sandbox);
             Test_TaskDone_Gates_OnTaskDone(sandbox);
             Test_SprintClose_Gates_OnSprintClose(sandbox);
+            Test_TaskDone_ImpactRules(sandbox);
             Test_Next_BacklogFlow_Json(sandbox);
             Test_Harness_And_Ergonomics(sandbox);
             Test_Mcp_Server_JsonRpc(sandbox);
@@ -1764,6 +1765,140 @@ onSprintClose = [
         Check(exit4 == 0, "Sans gates dans sdd.toml : comportement inchangé (rétrocompatibilité)");
         Check(!Read(Path.Combine(dir4, "docs", "SPRINT.md")).Contains("- [x] **T-01**", StringComparison.Ordinal),
               "SPRINT.md réinitialisé");
+    }
+
+    private static void Test_TaskDone_ImpactRules(string sandbox)
+    {
+                        Console.WriteLine("T58 — task done : impactRules (docs-only skip, shared-contracts add, déduplication, skipDefaultOnTaskDone)");
+        
+        // Helper to build TOML content without verbatim string issues
+        string BuildToml(string[] lines)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (string line in lines)
+                sb.AppendLine(line);
+            return sb.ToString();
+        }
+
+        // Test 1: docs-only rule avec only=true et skipDefaultOnTaskDone=true
+        string dir1 = FreshProject(sandbox, "impact-docs-only");
+                        RunCli(dir1, "init", "--name", "docs-only", "--lang", "fr", "--mode", "agile");
+        RunCli(dir1, "new", "CORE");
+        RunCli(dir1, "sprint", "start", "Test docs-only");
+        
+                string toml1 = BuildToml(new string[]
+        {
+            "",
+            "[gates]",
+            "onTaskDone = [",
+            "  { name = \"\"full-test\"\", command = \"\"dotnet test\"\", required = true }",
+            "]",
+            "impactRules = [",
+            "  { name = \"\"docs-only\"\", match = [\"docs/**\", \"*.md\"], only = true, skipDefaultOnTaskDone = true, run = [\"sdd lint\"] }",
+            "]"
+        });
+        File.WriteAllText(Path.Combine(dir1, "sdd.toml"), Read(Path.Combine(dir1, "sdd.toml")) + "\n" + toml1);
+
+        // Créer un fichier .md modifié
+        File.WriteAllText(Path.Combine(dir1, "docs", "README.md"), "# Test\n");
+        Git.Run(dir1, "init");
+        Git.Run(dir1, "config", "user.name", "test");
+        Git.Run(dir1, "config", "user.email", "test@test");
+        Git.Run(dir1, "add", "-A");
+        Git.Run(dir1, "commit", "-m", "initial");
+
+        RunCli(dir1, "task", "add", "UC-CORE01", "Doc update", "--verify", "echo ok");
+        var (exit1, output1) = RunCli(dir1, "task", "done", "T-01");
+        Check(exit1 == 0, "docs-only: task done réussit");
+        Check(output1.Contains("✔ impact rule activée : docs-only", StringComparison.Ordinal), "docs-only rule activée");
+        Check(output1.Contains("✔ impact: sdd lint OK", StringComparison.Ordinal), "sdd lint exécuté");
+        Check(!output1.Contains("gate: full-test"), "full-test SKIPPÉ (skipDefaultOnTaskDone)");
+
+        // Test 2: shared-contracts rule sans only (match sur au moins un fichier)
+        string dir2 = FreshProject(sandbox, "impact-shared");
+        RunCli(dir2, "init", "--name", "shared", "--lang", "fr", "--mode", "agile");
+        RunCli(dir2, "new", "CORE");
+        RunCli(dir2, "sprint", "start", "Test shared-contracts");
+
+        string toml2 = BuildToml(new string[]
+        {
+            "",
+            "[gates]",
+            "onTaskDone = [",
+            "  { name = \"\"full-test\"\", command = \"\"dotnet test\"\", required = true }",
+            "]",
+            "impactRules = [",
+            "  { name = \"\"shared-contracts\"\", match = [\"src/**/Abstractions/**\", \"src/**/Api/\"], run = [\"dotnet test\", \"dotnet build\"] }",
+            "]"
+        });
+        File.WriteAllText(Path.Combine(dir2, "sdd.toml"), Read(Path.Combine(dir2, "sdd.toml")) + "\n" + toml2);
+
+        Git.Run(dir2, "init");
+        Git.Run(dir2, "config", "user.name", "test");
+        Git.Run(dir2, "config", "user.email", "test@test");
+        Git.Run(dir2, "add", "-A");
+        Git.Run(dir2, "commit", "-m", "initial");
+
+        // Modifier un fichier dans Abstractions
+        Directory.CreateDirectory(Path.Combine(dir2, "src", "Contracts", "Abstractions"));
+        File.WriteAllText(Path.Combine(dir2, "src", "Contracts", "Abstractions", "IService.cs"), "interface IService {}");
+
+        RunCli(dir2, "task", "add", "UC-CORE01", "Contract change", "--verify", "echo ok");
+        var (exit2, output2) = RunCli(dir2, "task", "done", "T-01");
+        Check(exit2 == 0, "shared-contracts: task done réussit");
+        Check(output2.Contains("✔ impact rule activée : shared-contracts", StringComparison.Ordinal), "shared-contracts rule activée");
+        Check(output2.Contains("✔ impact: dotnet test OK", StringComparison.Ordinal), "dotnet test exécuté");
+        Check(output2.Contains("✔ impact: dotnet build OK", StringComparison.Ordinal), "dotnet build exécuté");
+        Check(output2.Contains("✔ gate: full-test OK"), "full-test AUSSI exécuté (pas de skipDefault)");
+
+        // Test 3: Déduplication de commandes
+        string dir3 = FreshProject(sandbox, "impact-dedup");
+        RunCli(dir3, "init", "--name", "dedup", "--lang", "fr", "--mode", "agile");
+        RunCli(dir3, "new", "CORE");
+        RunCli(dir3, "sprint", "start", "Test déduplication");
+
+        string toml3 = BuildToml(new string[]
+        {
+            "",
+            "[gates]",
+            "onTaskDone = [",
+            "  { name = \"\"full-test\"\", command = \"\"dotnet test\"\", required = true }",
+            "]",
+            "impactRules = [",
+            "  { name = \"\"rule-a\"\", match = [\"src/**\"], run = [\"dotnet build\", \"echo A\"] }",
+            "  { name = \"\"rule-b\"\", match = [\"tests/**\"], run = [\"dotnet build\", \"echo B\"] }",
+            "]"
+        });
+        File.WriteAllText(Path.Combine(dir3, "sdd.toml"), Read(Path.Combine(dir3, "sdd.toml")) + "\n" + toml3);
+
+        Git.Run(dir3, "init");
+        Git.Run(dir3, "config", "user.name", "test");
+        Git.Run(dir3, "config", "user.email", "test@test");
+        Git.Run(dir3, "add", "-A");
+        Git.Run(dir3, "commit", "-m", "initial");
+
+        // Modifier à la fois src et tests
+        Directory.CreateDirectory(Path.Combine(dir3, "src"));
+        File.WriteAllText(Path.Combine(dir3, "src", "Program.cs"), "// test");
+        Directory.CreateDirectory(Path.Combine(dir3, "tests"));
+        File.WriteAllText(Path.Combine(dir3, "tests", "Test.cs"), "// test");
+
+        RunCli(dir3, "task", "add", "UC-CORE01", "Multi change", "--verify", "echo ok");
+        var (exit3, output3) = RunCli(dir3, "task", "done", "T-01");
+        Check(exit3 == 0, "déduplication: task done réussit");
+        // dotnet build ne doit apparaître qu'une seule fois
+        int buildCount = Regex.Matches(output3, "dotnet build").Count;
+        Check(buildCount == 1, "dotnet build dédupliqué (apparu 1 fois)");
+
+        // Test 4: Sans impactRules (rétrocompatibilité)
+        string dir4 = FreshProject(sandbox, "impact-none");
+        RunCli(dir4, "init", "--name", "none", "--lang", "fr", "--mode", "agile");
+        RunCli(dir4, "new", "CORE");
+        RunCli(dir4, "sprint", "start", "Sans impactRules");
+
+        RunCli(dir4, "task", "add", "UC-CORE01", "Tâche normale", "--verify", "echo ok");
+        var (exit4, _) = RunCli(dir4, "task", "done", "T-01");
+        Check(exit4 == 0, "Sans impactRules: comportement inchangé (rétrocompatibilité)");
     }
 
     private static void Test_Next_BacklogFlow_Json(string sandbox)

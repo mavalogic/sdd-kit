@@ -95,7 +95,7 @@ Renforcer `sdd-kit` avec une **pyramide de Quality Gates** qui comble l'écart e
 |-------|---------|---------------|--------|
 | P1 | Schéma `sdd.toml [gates]` + F1 (`task done` deux couches) + test T56 | `sdd task done` exécute verify + gates.onTaskDone, bloque si gate requis échoue | **approuvée 06/12** |
 | P2 | F2 (`sprint close` + `requireCleanGitOnSprintClose` + `onSprintClose`) + test T57 | `sdd sprint close` bloque si git dirty ou gate échoue, rollback archivage | [À RATIFIER] |
-| P3 | F3 (moteur `impactRules` + glob matching + déduplication) + test T58 | `docs-only` skip onTaskDone ; `shared-contracts` ajoute builds dédupliqués | [À RATIFIER] |
+| P3 | F3 (moteur `impactRules` + glob matching + déduplication) + test T58 | `docs-only` skip onTaskDone ; `shared-contracts` ajoute builds dédupliqués | **approuvée 06/12** |
 | P4 | F4 (règles `no-existence-only-verify` + `uc-test-traceability` dans `sdd lint`) + tests T59,T60 | `lint` détecte verify faible + UC sans test traceable | [À RATIFIER] |
 | P5 | F5 (module `Qa.cs` + `sdd qa *` + blocage `epic close` + `status` QA) + tests T61,T62 | Cycle QA complet ; `epic close` bloqué par P0/P1 ; `status` montre QA summary | [À RATIFIER] |
 | P6 | Documentation (`README.md`, exemples `sdd.toml`, manuels FR/EN/ES) + dogfooding | `sdd lint` propre sur sdd-kit avec config gates activée | [À RATIFIER] |

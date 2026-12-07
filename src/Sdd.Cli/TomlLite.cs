@@ -462,13 +462,11 @@ public static class TomlLite
 
     private static void ParseInlineTable(string line, string section, string? subSection, ProjectMeta meta, ref GateConfig? currentGate, ref ImpactRuleConfig? currentImpact)
     {
-        System.Console.Error.WriteLine($"[DEBUG ParseInlineTable] Called with line='{line}', section={section}, subSection={subSection}");
-        // Remove { } - handle lines like: { name = "x", command = "y" } or { name = "x", command = "y" },
+                // Remove { } - handle lines like: { name = "x", command = "y" } or { name = "x", command = "y" },
         string trimmed = line.Trim();
         if (!trimmed.StartsWith('{') || (!trimmed.EndsWith('}') && !trimmed.EndsWith("},")))
         {
-            System.Console.Error.WriteLine($"[DEBUG ParseInlineTable] Skipping malformed line: '{line}' (trimmed='{trimmed}')");
-            return;
+                        return;
         }
         // Remove outer braces: first char is '{', last char is either '}' or '}'
         // If it ends with '},', remove the last 2 chars; otherwise remove last 1 char
@@ -481,8 +479,7 @@ public static class TomlLite
         {
             content = trimmed[1..^1].Trim(); // Remove '{' and '}'
         }
-        System.Console.Error.WriteLine($"[DEBUG ParseInlineTable] Content after brace removal: '{content}'");
-        var pairs = ParseInlinePairs(content);
+                var pairs = ParseInlinePairs(content);
 
         if (section == "gates" && subSection == "onTaskDone")
         {
@@ -542,8 +539,7 @@ public static class TomlLite
 
     private static Dictionary<string, string> ParseInlinePairs(string content)
     {
-        System.Console.Error.WriteLine($"[DEBUG ParseInlinePairs] Input: '{content}'");
-        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var current = new StringBuilder();
         string? key = null;
         bool inValue = false;
