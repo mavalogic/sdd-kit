@@ -53,3 +53,17 @@ El modelo tiene **65 536 tokens** y el prompt **no se trunca**.
 > - **Aplica a todo agente, siempre** → `~/ConteXto/REGLAS-CONTEXTO-AGENTES.md`
 
 Ver también: `~/obsidian-proyectos/_transversal/index.md` — catálogo de lecciones transversales.
+
+## Reglas de Git, Versionado y Releases
+
+- **Commits y push normales:** Cuando se pida hacer `commit` y `push`, subir los cambios a `main` **sin** modificar `<Version>` en `src/Sdd.Cli/Sdd.Cli.csproj` y **sin** crear tags.
+- **Publicar una nueva versión (release):** Solo cuando se pida explícitamente publicar un release o nueva versión:
+  1. Verificar que los tests (`dotnet run --project tests/Sdd.Tests`) y `dotnet run --project src/Sdd.Cli -- lint --ci` pasen sin errores.
+  2. Consultar el último tag con `git describe --tags --abbrev=0` y calcular la siguiente versión SemVer (`vX.Y.Z`) según los cambios (patch, minor o major).
+  3. Hacer `commit` y `push` a `main` si hay cambios pendientes (sin editar `<Version>` en el `.csproj`, ya que CI toma la versión del tag).
+  4. Crear y subir el tag: `git tag vX.Y.Z && git push origin vX.Y.Z` para disparar el workflow `.github/workflows/release.yml` (GitHub Release + NuGet.org vía Trusted Publishing).
+- **Guardrails de Release y NuGet.org:**
+  - **Tags inmutables:** Nunca reutilizar ni sobreescribir un tag que ya haya creado un GitHub Release o publicado en NuGet.org; ante cualquier corrección posterior, avanzar siempre a `vX.Y.Z+1`.
+  - **NuGet Trusted Publishing (OIDC):** No usar API keys manuales. En `.github/workflows/release.yml` (`NuGet/login@v1`), mantener `user: lucasteach` (creador de la política), nunca el nombre de la organización (`Mavalogic`).
+  - **Runners de CI:** Mantener `macos-latest` (no fijar versiones retiradas como `macos-14`).
+  - **Imágenes en `README.md`:** Usar siempre URLs absolutas HTTPS de dominios de confianza (`https://raw.githubusercontent.com/mavalogic/sdd-kit/main/docs/assets/...`), nunca rutas relativas, para evitar bloqueos al renderizar el paquete en NuGet.org.

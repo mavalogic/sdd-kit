@@ -74,6 +74,7 @@ public static class Tests
             Test_Agile_Lint_Status_Brief(sandbox);
             Test_Dashboard_Trilingue(sandbox);
             Test_Task_ExecutableVerify(sandbox);
+            Test_TaskDone_Gates_OnTaskDone(sandbox);
             Test_Next_BacklogFlow_Json(sandbox);
             Test_Harness_And_Ergonomics(sandbox);
             Test_Mcp_Server_JsonRpc(sandbox);
@@ -106,6 +107,7 @@ public static class Tests
 
     private static (int exit, string stdout) RunCli(string workDir, params string[] args)
     {
+        System.Console.WriteLine($"[DEBUG RunCli] workDir={workDir}, args={string.Join(" ", args)}");
         string previous = Directory.GetCurrentDirectory();
         TextWriter originalOut = Console.Out;
         TextWriter originalErr = Console.Error;
@@ -115,7 +117,10 @@ public static class Tests
         try
         {
             Directory.SetCurrentDirectory(workDir);
+            System.Console.WriteLine($"[DEBUG RunCli] current dir after SetCurrentDirectory={Directory.GetCurrentDirectory()}");
+            System.Console.WriteLine($"[DEBUG RunCli] SPRINT.md exists={File.Exists(Path.Combine(workDir, "docs", "SPRINT.md"))}");
             int code = Program.Main(args);
+            System.Console.WriteLine($"[DEBUG RunCli] Program.Main returned code={code}");
             return (code, outBuf.ToString());
         }
         finally
@@ -1573,6 +1578,70 @@ public static class Tests
 
         Check(RunCli(dir, "task", "done", "T-01", "--no-verify").exit == 0,
               "task done --no-verify autorise le contournement explicite");
+    }
+
+    private static void Test_TaskDone_Gates_OnTaskDone(string sandbox)
+    {
+        Console.WriteLine("T56 — task done : deux couches (verify + gates.onTaskDone) — blocage si gate requis échoue");
+        string dir = FreshProject(sandbox, "gates-ontaskdone");
+        RunCli(dir, "init", "--name", "gates-test", "--lang", "fr", "--mode", "agile");
+        RunCli(dir, "new", "CORE");
+        RunCli(dir, "sprint", "start", "Test gates onTaskDone");
+
+        // sdd.toml avec gates.onTaskDone : un gate requis qui passe, un qui échoue
+        string toml = Read(Path.Combine(dir, "sdd.toml"));
+        toml += @"
+
+[gates]
+onTaskDone = [
+  { name = ""gate-pass"", command = ""echo gate-ok"", required = true },
+  { name = ""gate-fail"", command = ""exit 1"", required = true },
+  { name = ""gate-optional"", command = ""exit 1"", required = false }
+]";
+        File.WriteAllText(Path.Combine(dir, "sdd.toml"), toml);
+
+        // Tâche avec verify qui passe
+        RunCli(dir, "task", "add", "UC-CORE01", "Tâche test gates", "--verify", "echo verify-ok");
+
+        // task done doit échouer car gate-fail (required) échoue
+        var (exit, output) = RunCli(dir, "task", "done", "T-01");
+        System.Console.WriteLine($"[DEBUG T56] exit={exit}");
+        System.Console.WriteLine("[DEBUG T56] output:");
+        System.Console.WriteLine(output);
+        System.Console.WriteLine("[DEBUG T56] SPRINT.md:");
+        System.Console.WriteLine(Read(Path.Combine(dir, "docs", "SPRINT.md")));
+        Check(exit != 0, "task done échoue (exit ≠ 0) car gate requis échoue");
+        Check(output.Contains("✔ verify OK (T-01)", StringComparison.Ordinal), "Couche 1 : verify OK affiché");
+        Check(output.Contains("✔ gate: gate-pass OK", StringComparison.Ordinal), "Gate gate-pass OK affiché");
+        Check(output.Contains("✖ gate: gate-fail ÉCHEC", StringComparison.Ordinal), "Gate gate-fail ÉCHEC affiché");
+        Check(output.Contains("reste OUVERTE", StringComparison.Ordinal), "Message indiquant tâche reste ouverte");
+        Check(Read(Path.Combine(dir, "docs", "SPRINT.md")).Contains("- [ ] **T-01**", StringComparison.Ordinal),
+              "T-01 reste [ ] dans SPRINT.md (non marquée done)");
+
+        // Modifier sdd.toml pour que gate-fail soit non requis
+        toml = toml.Replace("required = true", "required = false", StringComparison.Ordinal);
+        File.WriteAllText(Path.Combine(dir, "sdd.toml"), toml);
+
+        // Maintenant task done doit réussir (gate-fail optionnel)
+        var (exit2, output2) = RunCli(dir, "task", "done", "T-01");
+        Check(exit2 == 0, "task done réussit quand gate échoué est non requis");
+        Check(output2.Contains("✔ verify OK (T-01)", StringComparison.Ordinal), "verify OK");
+        Check(output2.Contains("✔ gate: gate-pass OK", StringComparison.Ordinal), "gate-pass OK");
+        Check(output2.Contains("✖ gate: gate-fail ÉCHEC", StringComparison.Ordinal), "gate-fail encore ÉCHEC");
+        Check(output2.Contains("gate non requis — poursuite malgré l'échec", StringComparison.Ordinal), "Poursuite malgré gate optionnel échoué");
+        Check(Read(Path.Combine(dir, "docs", "SPRINT.md")).Contains("- [x] **T-01**", StringComparison.Ordinal),
+              "T-01 marquée [x] dans SPRINT.md");
+
+        // Test sans gates (rétrocompatibilité)
+        string dir2 = FreshProject(sandbox, "gates-none");
+        RunCli(dir2, "init", "--name", "no-gates", "--lang", "fr", "--mode", "agile");
+        RunCli(dir2, "new", "CORE");
+        RunCli(dir2, "sprint", "start", "Sans gates");
+        RunCli(dir2, "task", "add", "UC-CORE01", "Tâche sans gates", "--verify", "echo ok");
+        var (exit3, _) = RunCli(dir2, "task", "done", "T-01");
+        Check(exit3 == 0, "Sans gates dans sdd.toml : comportement inchangé (rétrocompatibilité)");
+        Check(Read(Path.Combine(dir2, "docs", "SPRINT.md")).Contains("- [x] **T-01**", StringComparison.Ordinal),
+              "Tâche marquée done sans gates");
     }
 
     private static void Test_Next_BacklogFlow_Json(string sandbox)

@@ -615,6 +615,8 @@ public static class Agile
 
     private static int TaskDone(string root, string[] args, TextWriter writer)
     {
+        System.Console.Error.WriteLine($"[DEBUG TaskDone] root={root}, args={string.Join(" ", args)}");
+        System.Console.Error.WriteLine($"[DEBUG TaskDone] SPRINT.md exists={File.Exists(Path.Combine(root, "docs", "SPRINT.md"))}");
         string? rawId = null;
         bool noVerify = false;
         foreach (string a in args)
@@ -644,18 +646,36 @@ public static class Agile
 
         string taskId = rawId.Trim().ToUpperInvariant();
         string sprintPath = Path.Combine(root, "docs", "SPRINT.md");
+        System.Console.Error.WriteLine($"[DEBUG TaskDone] sprintPath={sprintPath}, exists={File.Exists(sprintPath)}");
         if (!File.Exists(sprintPath))
         {
+            System.Console.Error.WriteLine($"[DEBUG TaskDone] SPRINT.md not found!");
             return UsageErr("docs/SPRINT.md absent.");
         }
 
-        string[] lines = File.ReadAllLines(sprintPath);
+        string[] lines;
+        try
+        {
+            lines = File.ReadAllLines(sprintPath);
+            System.Console.Error.WriteLine($"[DEBUG TaskDone] SPRINT.md lines={lines.Length} - SUCCESS");
+        }
+        catch (Exception ex)
+        {
+            System.Console.Error.WriteLine($"[DEBUG TaskDone] EXCEPTION reading SPRINT.md: {ex.GetType().Name}: {ex.Message}");
+            throw;
+        }
         int foundIdx = -1;
         bool alreadyDone = false;
         string verifyCmd = "";
+        System.Console.Error.WriteLine($"[DEBUG TaskDone] Starting for loop, lines.Length={lines.Length}");
         for (int i = 0; i < lines.Length; i++)
         {
+            System.Console.Error.WriteLine($"[DEBUG TaskDone] Line {i}: '{lines[i]}'");
             Match m = TaskLineRx.Match(lines[i]);
+            if (m.Success)
+            {
+                System.Console.Error.WriteLine($"[DEBUG TaskDone]   Regex matched: id='{m.Groups["id"].Value}', done='{m.Groups["done"].Value}', verify='{m.Groups["verify"].Value}'");
+            }
             if (m.Success && m.Groups["id"].Value.Equals(taskId, StringComparison.OrdinalIgnoreCase))
             {
                 foundIdx = i;
@@ -665,8 +685,10 @@ public static class Agile
             }
         }
 
+        System.Console.Error.WriteLine($"[DEBUG TaskDone] After for loop, foundIdx={foundIdx}");
         if (foundIdx < 0)
         {
+            System.Console.Error.WriteLine($"[DEBUG TaskDone] Task {taskId} NOT FOUND!");
             return UsageErr($"tâche introuvable dans docs/SPRINT.md : « {taskId} »");
         }
 
@@ -676,7 +698,7 @@ public static class Agile
             return 0;
         }
 
-        // Couche d'honnêteté : exécuter réellement la commande `verify:` avant de cocher [x]
+        // Couche 1 — Vérification focalisée (task.verify)
         string evidence = "";
         if (!noVerify)
         {
@@ -701,6 +723,39 @@ public static class Agile
         else
         {
             writer.WriteLine($"  ⚠ verify ignoré (--no-verify) pour {taskId}");
+        }
+
+        // Couche 2 — Gates globaux (gates.onTaskDone)
+        var meta = TomlLite.Load(root);
+        System.Console.Error.WriteLine($"[DEBUG Agile] OnTaskDone count: {meta.OnTaskDone.Count}");
+        foreach (var gate in meta.OnTaskDone)
+        {
+            System.Console.Error.WriteLine($"[DEBUG Agile] Gate: name={gate.Name}, command={gate.Command}, required={gate.Required}");
+        }
+        if (meta.OnTaskDone.Count > 0)
+        {
+            foreach (var gate in meta.OnTaskDone)
+            {
+                var (gExit, gOut) = RunShell(root, gate.Command);
+                if (gExit == 0)
+                {
+                    writer.WriteLine($"  ✔ gate: {gate.Name} OK");
+                }
+                else
+                {
+                    writer.WriteLine($"  ✖ gate: {gate.Name} ÉCHEC (exit {gExit}) : `{gate.Command}`");
+                    EmitTail(writer, gOut);
+                    if (gate.Required)
+                    {
+                        writer.WriteLine($"  → {taskId} reste OUVERTE ([ ]) dans docs/SPRINT.md (gate requis échoué).");
+                        return 1;
+                    }
+                    else
+                    {
+                        writer.WriteLine($"  ⚠ gate non requis — poursuite malgré l'échec");
+                    }
+                }
+            }
         }
 
         string baseLine = Regex.Replace(lines[foundIdx], @"\s*<!--\s*verified:.*?-->\s*$", "");
