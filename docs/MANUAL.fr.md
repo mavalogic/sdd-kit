@@ -91,6 +91,58 @@ Voir aussi : [Manual en español](MANUAL.es.md) · [English manual](MANUAL.md).
 
 ---
 
+## Quality Gates (mode Agile) — v1.3+
+
+### Vérification en deux couches (`sdd task done`)
+Quand `sdd task done <T-ID>` s'exécute, il lance deux couches séquentielles :
+1. **Couche 1 — verify local** : exécute le `verify:` de la tâche. Si échec, la tâche reste `[ ]`.
+2. **Couche 2 — Gates globaux (`[gates].onTaskDone`)** : exécute les gates configurés (ex: `dotnet test`). Si un gate `required: true` échoue, la tâche reste `[ ]`.
+
+### Gate à la clôture du sprint (`sdd sprint close`)
+- Valide `git status --porcelain` si `requireCleanGitOnSprintClose = true`.
+- Exécute les commandes `[gates].onSprintClose` séquentiellement.
+- Abandonne si échec ; `SPRINT.md` et `SPRINTS-ARCHIVE.md` inchangés.
+
+### Règles d'impact croisé (`[gates].impactRules`)
+Exécute `git status --porcelain -u` pour les fichiers modifiés, puis :
+- `only: true` → la règle se déclenche **seulement si TOUS** les fichiers modifiés matchent les patterns `match` (ex: docs-only). Avec `skipDefaultOnTaskDone: true`, omet `onTaskDone` et exécute seulement sa liste `run`.
+- `only: false` (défaut) → la règle se déclenche si **AU MOINS UN** fichier modifié matche ; ajoute ses commandes `run` (dédupliquées) à la file d'exécution.
+
+Exemple :
+```toml
+[gates]
+onTaskDone = [
+  { name = "full-test", command = "dotnet test", required = true }
+]
+impactRules = [
+  { name = "docs-only", match = ["docs/**", "*.md"], only = true, skipDefaultOnTaskDone = true, run = ["sdd lint --ci"] },
+  { name = "shared-contracts", match = ["src/**/Abstractions/**", "src/**/Api/**"], run = ["dotnet build", "dotnet test"] }
+]
+```
+
+### Nouvelles règles de lint (`[lintRules]`)
+| Règle | Config | Description |
+|---|---|---|
+| `SDD-L009` `no-existence-only-verify` | `off` \| `warn` \| `error` | Détecte les tâches dont le `verify:` ne contient **que** des vérifications d'existence (`test -f`, `test -d`, `[ -f`, `[ -d`) sans commande exécutable (`dotnet`, `npm`, `pytest`, `docker compose config`, etc.) |
+| `SDD-L010` `uc-test-traceability` | `off` \| `warn` \| `error`, `testsPath` | Pour chaque `UC-*` dans les tâches closes ou `SPRINTS-ARCHIVE.md`, cherche l'identifiant UC dans `testsPath` (défaut `tests/`) (accepte `-` ou `_`). Signale les UCs clos sans traçabilité test. |
+
+### Phase QA formelle (`[qa]` + `sdd qa *`)
+| Commande | But |
+|---|---|
+| `sdd qa start --scope "<desc>"` | Crée/initialise `docs/QA_FINDINGS.md` avec itération active |
+| `sdd qa add --severity P0\|P1\|P2 --title "<t>" [--epic <EPIC>] [--ref <UC>]` | Ajoute constatation `DISC-NNN` (auto-incrémentée), état `open` |
+| `sdd qa resolve <DISC-ID> --commit <hash> [--note "<n>"]` | Marque `resolved` avec commit de résolution |
+| `sdd qa status` | Affiche ouverts/résolus par sévérité ; exit 1 si sévérités bloquantes ouvertes |
+| `sdd qa close` | Ferme itération **seulement si** aucune constatation ouverte en `blockingSeverities` (défaut P0,P1) |
+
+### Blocage `epic close` (`sdd epic close <EPIC-ID>`)
+Bloque si constatations `DISC-*` ouvertes en `blockingSeverités` associées à l'épique (ou globales sans épique).
+
+### Extension du dashboard (`sdd status`)
+Ajoute `qa: { active: true/false, openP0: N, openP1: N, openP2: N, resolved: N }` en sortie humaine et `--json`.
+
+---
+
 ## 5. Vérification exécutable, Harnesses IA et serveur MCP (v1.3)
 
 - **Vérification réelle** : `sdd task verify T-01` exécute la commande `verify:` ; `sdd task done T-01` l'exécute automatiquement et bloque la clôture en cas d'échec (`--no-verify` pour contourner explicitement).

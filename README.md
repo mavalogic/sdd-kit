@@ -37,6 +37,17 @@ The methodology was built empirically over 50+ agent↔owner sessions: verifiabl
 | `sdd decide <SPEC> <Dn> "<text>" --ratifiee [--force]` | Ratifies a decision: updates the line, bumps minor version, appends to the history, creates one atomic git commit. Idempotent: same text → no-op |
 | `sdd trace <REQ>` | Which commits mention the REQ (commit-msg convention), linked phases, bounded tasks, global status |
 | `sdd agent-brief <SPEC> <Pn> --pour <agent>` | Generates a self-sufficient prompt for a bounded agent: strict scope, ratified decisions embedded, hard rules, commit/report formats |
+| **Quality Gates (Agile mode)** | |
+| `sdd task add <UC-ID\|bug\|chore\|tech> "<title>" --verify "<cmd>"` | Adds a verifiable task (`T-XX`) to the active sprint with executable `verify:` command |
+| `sdd task done <T-ID> [--no-verify]` | Runs `verify:` then marks task `[x]`; fails if `verify` exits non-zero |
+| `sdd sprint start "<goal>"` | Starts sprint `S-NN` with goal; adds gate layer on `sdd sprint close` |
+| `sdd sprint close [--force]` | Validates git clean + runs `onSprintClose` gates; archives to `SPRINTS-ARCHIVE.md` |
+| `sdd epic close <EPIC-ID>` | Blocks if open QA findings (`DISC-*`) in `blockingSeverities` (default P0/P1) |
+| `sdd qa start\|add\|resolve\|status\|close` | Formal QA cycle: `DISC-*` findings in `docs/QA_FINDINGS.md` |
+| **Configuration (`sdd.toml`)** | |
+| `[gates]` | `onTaskDone`, `onSprintClose`, `requireCleanGitOnSprintClose`, `impactRules` |
+| `[lintRules]` | `noExistenceOnlyVerify` (off/warn/error), `ucTestTraceability` (level, testsPath) |
+| `[qa]` | `blockingSeverities` (default P0,P1), `findingsFile` (default `docs/QA_FINDINGS.md`) |
 
 The CLI never writes spec prose. Skeleton, referee, trace — decisions stay human.
 

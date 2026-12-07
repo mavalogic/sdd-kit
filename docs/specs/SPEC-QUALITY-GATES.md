@@ -98,7 +98,7 @@ Renforcer `sdd-kit` avec une **pyramide de Quality Gates** qui comble l'écart e
 | P3 | F3 (moteur `impactRules` + glob matching + déduplication) + test T58 | `docs-only` skip onTaskDone ; `shared-contracts` ajoute builds dédupliqués | **approuvée 06/12** |
 | P4 | F4 (règles `no-existence-only-verify` + `uc-test-traceability` dans `sdd lint`) + tests T59,T60 | `lint` détecte verify faible + UC sans test traceable | **approuvée 06/12** |
 | P5 | F5 (module `Qa.cs` + `sdd qa *` + blocage `epic close` + `status` QA) + tests T61,T62 | Cycle QA complet ; `epic close` bloqué par P0/P1 ; `status` montre QA summary | **approuvée 07/12** |
-| P6 | Documentation (`README.md`, exemples `sdd.toml`, manuels FR/EN/ES) + dogfooding | `sdd lint` propre sur sdd-kit avec config gates activée | [À RATIFIER] |
+| P6 | Documentation (`README.md`, exemples `sdd.toml`, manuels FR/EN/ES) + dogfooding | `sdd lint` propre sur sdd-kit avec config gates activée | **approuvée 07/12** |
 
 ## Décisions
 

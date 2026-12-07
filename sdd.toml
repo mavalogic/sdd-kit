@@ -1,4 +1,4 @@
-# sdd.toml — métadonnées du projet sdd-kit (dogfooding : le repo applique ses propres regles)
+# sdd.toml — métadonnées du projet sdd-kit (dogfooding : le repo applique ses propres règles)
 [projet]
 nom = "sdd-kit"
 lang = "fr"   # les specs internes du projet restent en français
@@ -6,8 +6,43 @@ lang = "fr"   # les specs internes du projet restent en français
 [doctrine]
 version = "1.1"
 
-# Registre de waivers (justification ecrite — REQ-CLI04, niveau « waivable »)
+# --- Quality Gates (P1-P5) ---
+[gates]
+# Couche 2 sur `sdd task done` : suite de tests complète
+onTaskDone = [
+  { name = "full-test-suite", command = "dotnet run --project tests/Sdd.Tests", required = true }
+]
+
+# Gate obligatoire sur `sdd sprint close`
+requireCleanGitOnSprintClose = true
+onSprintClose = [
+  { name = "lint-check", command = "dotnet run --project src/Sdd.Cli -- lint --ci", required = true },
+  { name = "full-test-suite", command = "dotnet run --project tests/Sdd.Tests", required = true }
+]
+
+# Règles d'impact croisé : skip tests si docs-only, ajouter builds si contrats modifiés
+impactRules = [
+  { name = "docs-only", match = ["docs/**", "*.md"], only = true, skipDefaultOnTaskDone = true, run = ["dotnet run --project src/Sdd.Cli -- lint --ci"] },
+  { name = "shared-contracts", match = ["src/**/Abstractions/**", "src/**/Api/**"], run = ["dotnet build"] }
+]
+
+# --- Lint Rules (P4) ---
+[lintRules]
+# Détecte verify d'existence seule (test -f, test -d, [ -f, [ -d)
+noExistenceOnlyVerify = "warn"
+
+# Traçabilité UC ↔ tests
+ucTestTraceability = { level = "warn", testsPath = "tests/" }
+
+# --- QA Phase (P5) ---
+[qa]
+# Sévérités bloquant `sdd epic close` et `sdd qa close`
+blockingSeverities = ["P0", "P1"]
+# Fichier des constatations
+findingsFile = "docs/QA_FINDINGS.md"
+
+# Registre de waivers (justification écrite — REQ-CLI04, niveau « waivable »)
 [[waiver]]
 regle = "SDD-L003"
 portee = "docs/specs/SPEC-OUTIL-SDD.md"
-justification = "SPEC-CAS-VIZ-LIGNAGE vit dans le repo du projet-source (cas d'etude), hors de ce repo ; la note croisee est documentaire et volontairement non resoluble localement."
+justification = "SPEC-CAS-VIZ-LIGNAGE vit dans le repo du projet-source (cas d'étude), hors de ce repo ; la note croisée est documentaire et volontairement non résoluble localement."

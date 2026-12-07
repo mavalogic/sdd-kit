@@ -169,6 +169,58 @@ sdd agent-brief SPEC-FACTURACION P1 --pour agente    # brief clásico de fase
 
 ---
 
+## Quality Gates (modo Ágil) — v1.3+
+
+### Verificación en dos capas (`sdd task done`)
+Cuando `sdd task done <T-ID>` se ejecuta, lanza dos capas secuenciales:
+1. **Capa 1 — verify local** : ejecuta el `verify:` de la tarea. Si falla, la tarea permanece `[ ]`.
+2. **Capa 2 — Gates globales (`[gates].onTaskDone`)** : ejecuta los gates configurados (ej: `dotnet test`). Si un gate `required: true` falla, la tarea permanece `[ ]`.
+
+### Gate al cierre del sprint (`sdd sprint close`)
+- Valida `git status --porcelain` si `requireCleanGitOnSprintClose = true`.
+- Ejecuta los comandos `[gates].onSprintClose` secuencialmente.
+- Aborta si falla ; `SPRINT.md` y `SPRINTS-ARCHIVE.md` sin cambios.
+
+### Reglas de impacto cruzado (`[gates].impactRules`)
+Ejecuta `git status --porcelain -u` para archivos modificados, luego :
+- `only: true` → la regla se dispara **solo si TODOS** los archivos modificados matchean los patterns `match` (ej: docs-only). Con `skipDefaultOnTaskDone: true`, omite `onTaskDone` y ejecuta solo su lista `run`.
+- `only: false` (por defecto) → la regla se dispara si **AL MENOS UNO** archivo modificado matchea ; añade sus comandos `run` (deduplicados) a la cola de ejecución.
+
+Ejemplo :
+```toml
+[gates]
+onTaskDone = [
+  { name = "full-test", command = "dotnet test", required = true }
+]
+impactRules = [
+  { name = "docs-only", match = ["docs/**", "*.md"], only = true, skipDefaultOnTaskDone = true, run = ["sdd lint --ci"] },
+  { name = "shared-contracts", match = ["src/**/Abstractions/**", "src/**/Api/**"], run = ["dotnet build", "dotnet test"] }
+]
+```
+
+### Nuevas reglas de lint (`[lintRules]`)
+| Regla | Config | Descripción |
+|---|---|---|
+| `SDD-L009` `no-existence-only-verify` | `off` \| `warn` \| `error` | Detecta tareas cuyo `verify:` contiene **solo** verificaciones de existencia (`test -f`, `test -d`, `[ -f`, `[ -d`) sin comando ejecutable (`dotnet`, `npm`, `pytest`, `docker compose config`, etc.) |
+| `SDD-L010` `uc-test-traceability` | `off` \| `warn` \| `error`, `testsPath` | Para cada `UC-*` en tareas cerradas o `SPRINTS-ARCHIVE.md`, busca el identificador UC en `testsPath` (defecto `tests/`) (acepta `-` o `_`). Reporta UCs cerrados sin trazabilidad test. |
+
+### Fase QA formal (`[qa]` + `sdd qa *`)
+| Comando | Propósito |
+|---|---|
+| `sdd qa start --scope "<desc>"` | Crea/inicializa `docs/QA_FINDINGS.md` con iteración activa |
+| `sdd qa add --severity P0\|P1\|P2 --title "<t>" [--epic <EPIC>] [--ref <UC>]` | Añade hallazgo `DISC-NNN` (auto-incrementado), estado `open` |
+| `sdd qa resolve <DISC-ID> --commit <hash> [--note "<n>"]` | Marca `resolved` con commit de resolución |
+| `sdd qa status` | Muestra abiertos/resueltos por severidad ; exit 1 si severidades bloqueantes abiertas |
+| `sdd qa close` | Cierra iteración **solo si** ningún hallazgo abierto en `blockingSeverities` (defecto P0,P1) |
+
+### Bloqueo `epic close` (`sdd epic close <EPIC-ID>`)
+Bloquea si hallazgos `DISC-*` abiertos en `blockingSeverities` asociados a la épica (o globales sin épica).
+
+### Extensión del dashboard (`sdd status`)
+Añade `qa: { active: true/false, openP0: N, openP1: N, openP2: N, resolved: N }` en salida humana y `--json`.
+
+---
+
 ## 6. Reglas del Linter y Waivers
 
 ### Reglas en Modo Ágil
