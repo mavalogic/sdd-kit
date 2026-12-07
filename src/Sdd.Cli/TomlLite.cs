@@ -178,7 +178,7 @@ public static class TomlLite
             lineNo++;
             string line = raw.Trim();
 
-            // suite d'une chaine multiligne (""" ...""" ou ''' ... ''')
+            // suite d'une chaine multiligne (""" ...""" ou '\' ... '\'')
             if (mlKey is not null)
             {
                 if (line.EndsWith(mlDelim!, StringComparison.Ordinal))
@@ -226,7 +226,7 @@ public static class TomlLite
             if (line == "[qa]") { section = "qa"; subSection = null; arrayContext = null; currentQa = new QaConfig(); continue; }
             if (line.StartsWith('[') && line.EndsWith(']')) { section = ""; subSection = null; arrayContext = null; continue; }
 
-            // ouverture d'une chaine multiligne ? key = """ / key = '''
+            // ouverture d'une chaine multiligne ? key = """ / key = '\'
             Match mo = mlOpener.Match(line);
             if (mo.Success)
             {
@@ -474,11 +474,11 @@ public static class TomlLite
 
     private static void ParseInlineTable(string line, string section, string? subSection, ProjectMeta meta, ref GateConfig? currentGate, ref ImpactRuleConfig? currentImpact)
     {
-                // Remove { } - handle lines like: { name = "x", command = "y" } or { name = "x", command = "y" },
+        // Remove { } - handle lines like: { name = "x", command = "y" } or { name = "x", command = "y" },
         string trimmed = line.Trim();
         if (!trimmed.StartsWith('{') || (!trimmed.EndsWith('}') && !trimmed.EndsWith("},")))
         {
-                        return;
+            return;
         }
         // Remove outer braces: first char is '{', last char is either '}' or '}'
         // If it ends with '},', remove the last 2 chars; otherwise remove last 1 char
@@ -491,7 +491,7 @@ public static class TomlLite
         {
             content = trimmed[1..^1].Trim(); // Remove '{' and '}'
         }
-                var pairs = ParseInlinePairs(content);
+        var (pairs, arrays) = ParseInlineTableWithArrays(content);
 
         if (section == "gates" && subSection == "onTaskDone")
         {
@@ -518,9 +518,11 @@ public static class TomlLite
             string name = pairs.GetValueOrDefault("name", "");
             bool only = pairs.GetValueOrDefault("only", "false").Equals("true", StringComparison.OrdinalIgnoreCase);
             bool skipDefault = pairs.GetValueOrDefault("skipdefaultontaskdone", "false").Equals("true", StringComparison.OrdinalIgnoreCase);
+            var match = arrays.GetValueOrDefault("match", new List<string>());
+            var run = arrays.GetValueOrDefault("run", new List<string>());
             if (name.Length > 0)
             {
-                meta.ImpactRules.Add(new ImpactRuleConfig(name, new(), new(), only, skipDefault));
+                meta.ImpactRules.Add(new ImpactRuleConfig(name, match, run, only, skipDefault));
                 currentImpact = meta.ImpactRules[^1];
             }
         }
@@ -549,9 +551,149 @@ public static class TomlLite
         }
     }
 
-    private static Dictionary<string, string> ParseInlinePairs(string content)
+    
+    /// <summary>
+    /// Parse un tableau inline comme [ "a", "b" ] et retourne la liste des éléments.
+    /// </summary>
+    private static List<string> ParseInlineArray(string content)
     {
-                var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var result = new List<string>();
+        var current = new StringBuilder();
+        bool inQuotes = false;
+        char quoteChar = '"';
+
+        for (int i = 0; i < content.Length; i++)
+        {
+            char c = content[i];
+            if ((c == '"' || c == '\'') && (i == 0 || content[i - 1] != '\''))
+            {
+                if (!inQuotes)
+                {
+                    inQuotes = true;
+                    quoteChar = c;
+                }
+                else if (c == quoteChar)
+                {
+                    inQuotes = false;
+                }
+                else
+                {
+                    current.Append(c);
+                }
+            }
+            else if (c == ',' && !inQuotes)
+            {
+                string item = current.ToString().Trim();
+                if (item.Length > 0)
+                {
+                    result.Add(item.Trim('"', '\'', ' '));
+                }
+                current.Clear();
+            }
+            else
+            {
+                current.Append(c);
+            }
+        }
+
+        string last = current.ToString().Trim();
+        if (last.Length > 0)
+        {
+            result.Add(last.Trim('"', '\'', ' '));
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Parse une table inline qui peut contenir des tableaux, ex: { name = "x", match = ["a", "b"], run = ["c"] }
+    /// Retourne (pairs, arrays) où arrays contient les clés qui sont des tableaux.
+    /// </summary>
+    private static (Dictionary<string, string> Pairs, Dictionary<string, List<string>> Arrays) ParseInlineTableWithArrays(string content)
+    {
+        var pairs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var arrays = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        var current = new StringBuilder();
+        string? key = null;
+        bool inValue = false;
+        bool inQuotes = false;
+        char quoteChar = '"';
+        bool inArray = false;
+        var arrayContent = new StringBuilder();
+
+        for (int i = 0; i < content.Length; i++)
+        {
+            char c = content[i];
+            if ((c == '"' || c == '\'') && (i == 0 || content[i - 1] != '\''))
+            {
+                if (!inQuotes)
+                {
+                    inQuotes = true;
+                    quoteChar = c;
+                    inValue = true;
+                }
+                else if (c == quoteChar)
+                {
+                    inQuotes = false;
+                }
+                else
+                {
+                    current.Append(c);
+                    if (inArray) arrayContent.Append(c);
+                }
+            }
+            else if (c == '=' && !inQuotes && !inValue && !inArray)
+            {
+                key = current.ToString().Trim();
+                current.Clear();
+                inValue = true;
+            }
+            else if (c == '[' && !inQuotes && inValue && !inArray)
+            {
+                // Start of array
+                inArray = true;
+                arrayContent.Clear();
+            }
+            else if (c == ']' && !inQuotes && inArray)
+            {
+                // End of array
+                inArray = false;
+                if (key is not null)
+                {
+                    arrays[key] = ParseInlineArray(arrayContent.ToString());
+                }
+                key = null;
+                inValue = false;
+            }
+            else if (c == ',' && !inQuotes && !inArray)
+            {
+                if (key is not null && !inArray)
+                {
+                    pairs[key] = current.ToString().Trim().Trim('"', '\'', ' ');
+                }
+                key = null;
+                inValue = false;
+                current.Clear();
+            }
+            else
+            {
+                current.Append(c);
+                if (inArray) arrayContent.Append(c);
+            }
+        }
+
+        // Handle last item
+        if (key is not null && !inArray)
+        {
+            pairs[key] = current.ToString().Trim().Trim('"', '\'', ' ');
+        }
+
+        return (pairs, arrays);
+    }
+
+private static Dictionary<string, string> ParseInlinePairs(string content)
+    {
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var current = new StringBuilder();
         string? key = null;
         bool inValue = false;

@@ -1791,7 +1791,7 @@ onSprintClose = [
             "",
             "[gates]",
             "onTaskDone = [",
-            "  { name = \"\"full-test\"\", command = \"\"dotnet test\"\", required = true }",
+            "  { name = \"\"full-test\"\", command = \"\"echo full-test\"\", required = true }",
             "]",
             "impactRules = [",
             "  { name = \"\"docs-only\"\", match = [\"docs/**\", \"*.md\"], only = true, skipDefaultOnTaskDone = true, run = [\"sdd lint\"] }",
@@ -1825,10 +1825,10 @@ onSprintClose = [
             "",
             "[gates]",
             "onTaskDone = [",
-            "  { name = \"\"full-test\"\", command = \"\"dotnet test\"\", required = true }",
+            "  { name = \"\"full-test\"\", command = \"\"echo full-test\"\", required = true }",
             "]",
             "impactRules = [",
-            "  { name = \"\"shared-contracts\"\", match = [\"src/**/Abstractions/**\", \"src/**/Api/\"], run = [\"dotnet test\", \"dotnet build\"] }",
+            "  { name = \"\"shared-contracts\"\", match = [\"src/**/Abstractions/**\", \"src/**/Api/\"], run = [\"echo impact-test\", \"echo impact-build\"] }",
             "]"
         });
         File.WriteAllText(Path.Combine(dir2, "sdd.toml"), Read(Path.Combine(dir2, "sdd.toml")) + "\n" + toml2);
@@ -1847,8 +1847,8 @@ onSprintClose = [
         var (exit2, output2) = RunCli(dir2, "task", "done", "T-01");
         Check(exit2 == 0, "shared-contracts: task done réussit");
         Check(output2.Contains("✔ impact rule activée : shared-contracts", StringComparison.Ordinal), "shared-contracts rule activée");
-        Check(output2.Contains("✔ impact: dotnet test OK", StringComparison.Ordinal), "dotnet test exécuté");
-        Check(output2.Contains("✔ impact: dotnet build OK", StringComparison.Ordinal), "dotnet build exécuté");
+        Check(output2.Contains("✔ impact: echo impact-test OK", StringComparison.Ordinal), "echo impact-test exécuté");
+        Check(output2.Contains("✔ impact: echo impact-build OK", StringComparison.Ordinal), "echo impact-build exécuté");
         Check(output2.Contains("✔ gate: full-test OK"), "full-test AUSSI exécuté (pas de skipDefault)");
 
         // Test 3: Déduplication de commandes
@@ -1862,11 +1862,11 @@ onSprintClose = [
             "",
             "[gates]",
             "onTaskDone = [",
-            "  { name = \"\"full-test\"\", command = \"\"dotnet test\"\", required = true }",
+            "  { name = \"\"full-test\"\", command = \"\"echo full-test\"\", required = true }",
             "]",
             "impactRules = [",
-            "  { name = \"\"rule-a\"\", match = [\"src/**\"], run = [\"dotnet build\", \"echo A\"] }",
-            "  { name = \"\"rule-b\"\", match = [\"tests/**\"], run = [\"dotnet build\", \"echo B\"] }",
+            "  { name = \"\"rule-a\"\", match = [\"src/**\"], run = [\"echo build\", \"echo A\"] }",
+            "  { name = \"\"rule-b\"\", match = [\"tests/**\"], run = [\"echo build\", \"echo B\"] }",
             "]"
         });
         File.WriteAllText(Path.Combine(dir3, "sdd.toml"), Read(Path.Combine(dir3, "sdd.toml")) + "\n" + toml3);
@@ -1887,8 +1887,8 @@ onSprintClose = [
         var (exit3, output3) = RunCli(dir3, "task", "done", "T-01");
         Check(exit3 == 0, "déduplication: task done réussit");
         // dotnet build ne doit apparaître qu'une seule fois
-        int buildCount = Regex.Matches(output3, "dotnet build").Count;
-        Check(buildCount == 1, "dotnet build dédupliqué (apparu 1 fois)");
+        int buildCount = Regex.Matches(output3, "echo build").Count;
+        Check(buildCount == 1, "echo build dédupliqué (apparu 1 fois)");
 
         // Test 4: Sans impactRules (rétrocompatibilité)
         string dir4 = FreshProject(sandbox, "impact-none");

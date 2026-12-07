@@ -52,7 +52,7 @@ public static class Agile
                 return (new List<string>(), false);
 
             // Obtenir les fichiers modifiés : git status --porcelain (staged + unstaged + untracked non ignorés)
-            var (exit, output) = RunShell(_root, "git status --porcelain");
+            var (exit, output) = RunShell(_root, "git status --porcelain -u");
             if (exit != 0)
             {
                 _writer.WriteLine($"  ⚠ git status --porcelain échoué (exit {exit}) — impact rules ignorées");
