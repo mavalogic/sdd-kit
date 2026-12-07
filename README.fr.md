@@ -8,9 +8,23 @@ Spec : `docs/specs/SPEC-OUTIL-SDD.md` (v1.1, FR) · Licence MIT · outil `dotnet
 
 ![Flux SDD-Kit v1.3 (FR)](docs/assets/infographic-fr.jpg)
 
-## Pourquoi
+## Pourquoi les équipes adoptent `sdd-kit`
 
-La méthodologie a été construite empiriquement sur plus de 50 sessions agent↔responsable : l'intention vérifiable avant le code, des décisions datées et statutées, des commits atomiques, un backlog anti-oubli, un fichier de mémoire du repo, des tâches bornées et une couche d'honnêteté (aucune fausse confirmation). La doctrine ne doit pas vivre dans la tête d'un architecte ni dans des journaux de chat — elle vit dans le repo, se défend en CI et se transmet sans apprentissage.
+> [!IMPORTANT]
+> **Les agents IA produisent du code vite — mais les décisions restent enfouies dans des chats privés et un « terminé » masque souvent des mocks, des tests ignorés ou un build cassé.**
+> **`sdd-kit` transforme la discipline d'ingénierie en infrastructure dans le dépôt :** chaque tâche exige une vérification exécutable, chaque décision est tracée dans Git et aucun sprint ni aucune épique ne se clôture si les Quality Gates échouent ou si des anomalies QA P0/P1 restent ouvertes. **100 % local, zéro SaaS, zéro dépendance externe et compatible avec les outils IA déjà utilisés par votre équipe.**
+
+| Pilier | Ce que gagne votre organisation |
+|---|---|
+| **Vrais Quality Gates (zéro faux « terminé »)** | `sdd task done` impose deux couches (`verify:` + `onTaskDone` & `impactRules`) ; `sdd sprint close` exige un git propre + `onSprintClose` ; `sdd epic close` bloque sur `P0`/`P1` ouverts en QA ; `noExistenceOnlyVerify` détecte les faux tests `test -f`. |
+| **Mémoire institutionnelle dans Git** | Specs, décisions ratifiées par l'humain, sprints, constats QA et traçabilité `REQ ↔ commit ↔ test` vivent en Markdown versionné — jamais perdus entre deux développeurs ou sessions IA. |
+| **Adoption Brownfield dès le jour 1** | `sdd adopt` audite les dépôts existants (routes orphelines, mocks/TODO, liens morts, métriques contradictoires) et génère un backlog exploitable sans rien réécrire. |
+| **Agnostique IA & trilingue** | **Serveur MCP natif (`sdd mcp`)** + règles générées pour **GitHub Copilot, Claude Code, Cursor et Antigravity** (`sdd harness`), en modes **Classique & Agile** et en **FR / EN / ES**. |
+| **Validation Sécurité & Achats facilitée** | **Licence MIT**, **100 % local**, **zéro télémétrie / zéro SaaS** (le code ne quitte jamais votre réseau), **zéro dépendance NuGet** et binaires autonomes macOS/Linux/Windows + CI/CD. |
+
+**Pilote d'une semaine sans friction :** lancez `sdd init` (ou `sdd adopt` sur un dépôt existant) → `sdd harness all` → activez `sdd-lint` en CI, et mesurez combien de régressions les gates interceptent avant PR/production.
+
+Construite empiriquement sur plus de 50 sessions agent↔responsable : l'intention vérifiable avant le code, des décisions datées et statutées, des commits atomiques, un backlog anti-oubli, un fichier de mémoire du repo, des tâches bornées et une couche d'honnêteté (aucune fausse confirmation). La doctrine vit dans le repo, se défend en CI et se transmet sans apprentissage.
 
 ## Modes et langues
 

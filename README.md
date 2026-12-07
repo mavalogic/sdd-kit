@@ -11,9 +11,23 @@ Spec: `docs/specs/SPEC-OUTIL-SDD.md` (v1.1, FR) · License MIT · .NET 10 dotnet
 
 ![SDD-Kit v1.3 Workflow (EN)](https://raw.githubusercontent.com/mavalogic/sdd-kit/main/docs/assets/infographic-en.jpg)
 
-## Why
+## Why teams adopt `sdd-kit`
 
-The methodology was built empirically over 50+ agent↔owner sessions: verifiable intent before code, dated and statused decisions, atomic commits, an anti-forgetting backlog, a repo memory file, bounded tasks, and an honesty layer (no fake confirmations). The doctrine should not live in one architect's head or in chat logs — it lives in the repo, is enforced in CI, and transfers without apprenticeship.
+> [!IMPORTANT]
+> **AI coding agents write code fast — but decisions get buried in private chats and "done" often hides mocks, skipped tests, or broken builds.**
+> **`sdd-kit` turns engineering discipline into repository infrastructure:** every task requires executable verification, every decision is traced in Git, and no sprint or epic closes while Quality Gates fail or P0/P1 QA findings remain open. **100% local, zero SaaS, zero external dependencies, and compatible with the AI tools your team already uses.**
+
+| Pillar | What your organization gets |
+|---|---|
+| **Real Quality Gates (no fake "done")** | `sdd task done` enforces two-layer checks (`verify:` + repo-wide `onTaskDone` & `impactRules`); `sdd sprint close` requires clean git + `onSprintClose`; `sdd epic close` blocks on open `P0`/`P1` QA findings; `noExistenceOnlyVerify` catches fake `test -f` checks. |
+| **Institutional memory in Git** | Specs, human-ratified decisions, sprints, QA findings, and `REQ ↔ commit ↔ test` traceability live in versioned Markdown — never lost when a developer or AI session changes. |
+| **Day-1 Brownfield adoption** | `sdd adopt` audits existing codebases (orphan routes, mocks/TODOs, dead links, contradictory metrics) and turns findings into an actionable backlog without rewriting anything. |
+| **AI-agnostic & multilingual** | Native **MCP server (`sdd mcp`)** + automatic rules for **GitHub Copilot, Claude Code, Cursor, and Antigravity** (`sdd harness`), supporting **Classic & Agile** modes in **EN / FR / ES**. |
+| **Security & Procurement friendly** | **MIT license**, **100% local**, **zero telemetry / zero SaaS** (code never leaves your network), **zero NuGet dependencies**, and standalone binaries for macOS/Linux/Windows + CI/CD. |
+
+**1-week low-friction pilot:** run `sdd init` (or `sdd adopt` on an existing repo) → `sdd harness all` → enable `sdd-lint` in CI, and measure how many regressions the gates catch before PR/production.
+
+Built empirically over 50+ agent↔owner sessions: verifiable intent before code, dated and statused decisions, atomic commits, an anti-forgetting backlog, a repo memory file, bounded tasks, and an honesty layer (no fake confirmations). The doctrine lives in the repo, is enforced in CI, and transfers without apprenticeship.
 
 ## Modes & Languages
 
