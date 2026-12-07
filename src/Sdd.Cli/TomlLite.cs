@@ -144,11 +144,11 @@ public static class TomlLite
             switch (section)
             {
                 case "gates" when subSection == null:
-                    if (key == "requirecleangitonsprintclose") meta.RequireCleanGitOnSprintClose = value;
+                    if (key.Equals("requirecleangitonsprintclose", StringComparison.OrdinalIgnoreCase)) meta.RequireCleanGitOnSprintClose = value;
                     break;
                 case "gates" when subSection == "impactRules" && currentImpact is not null:
-                    if (key == "only") currentImpact = currentImpact with { Only = value };
-                    else if (key == "skipdefaultontaskdone") currentImpact = currentImpact with { SkipDefaultOnTaskDone = value };
+                    if (key.Equals("only", StringComparison.OrdinalIgnoreCase)) currentImpact = currentImpact with { Only = value };
+                    else if (key.Equals("skipdefaultontaskdone", StringComparison.OrdinalIgnoreCase)) currentImpact = currentImpact with { SkipDefaultOnTaskDone = value };
                     break;
             }
         }

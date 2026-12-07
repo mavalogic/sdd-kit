@@ -454,7 +454,55 @@ public static class Agile
             return UsageErr($"sprint {current.Id} contient {openCount} tâche(s) ouverte(s) — terminez-les (`sdd task done`) ou passez `--force`.");
         }
 
-        TomlLite.ProjectMeta meta = TomlLite.Load(root);
+        // F2: Quality Gates - requireCleanGitOnSprintClose
+        var meta = TomlLite.Load(root);
+        if (meta.RequireCleanGitOnSprintClose)
+        {
+            var (gitExit, gitOut) = RunShell(root, "git status --porcelain");
+            if (gitExit != 0)
+            {
+                writer.WriteLine($"  ✖ git status --porcelain : échec (exit {gitExit}) — pas un dépôt git ou erreur");
+                EmitTail(writer, gitOut);
+                writer.WriteLine($"  → sprint {current.Id} NON clôturé (requireCleanGitOnSprintClose=true).");
+                return 1;
+            }
+            if (!string.IsNullOrWhiteSpace(gitOut))
+            {
+                writer.WriteLine($"  ✖ git status --porcelain : changements non commités détectés");
+                EmitTail(writer, gitOut);
+                writer.WriteLine($"  → sprint {current.Id} NON clôturé (requireCleanGitOnSprintClose=true).");
+                return 1;
+            }
+            writer.WriteLine($"  ✔ git status --porcelain : répertoire propre");
+        }
+
+        // F2: Quality Gates - onSprintClose gates
+        if (meta.OnSprintClose.Count > 0)
+        {
+            foreach (var gate in meta.OnSprintClose)
+            {
+                var (gExit, gOut) = RunShell(root, gate.Command);
+                if (gExit == 0)
+                {
+                    writer.WriteLine($"  ✔ gate: {gate.Name} OK");
+                }
+                else
+                {
+                    writer.WriteLine($"  ✖ gate: {gate.Name} ÉCHEC (exit {gExit}) : `{gate.Command}`");
+                    EmitTail(writer, gOut);
+                    if (gate.Required)
+                    {
+                        writer.WriteLine($"  → sprint {current.Id} NON clôturé (gate requis échoué).");
+                        return 1;
+                    }
+                    else
+                    {
+                        writer.WriteLine($"  ⚠ gate non requis — poursuite malgré l'échec");
+                    }
+                }
+            }
+        }
+
         string archivePath = Path.Combine(root, "docs", "SPRINTS-ARCHIVE.md");
         string date = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 

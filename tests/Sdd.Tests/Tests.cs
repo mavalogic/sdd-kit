@@ -75,6 +75,7 @@ public static class Tests
             Test_Dashboard_Trilingue(sandbox);
             Test_Task_ExecutableVerify(sandbox);
             Test_TaskDone_Gates_OnTaskDone(sandbox);
+            Test_SprintClose_Gates_OnSprintClose(sandbox);
             Test_Next_BacklogFlow_Json(sandbox);
             Test_Harness_And_Ergonomics(sandbox);
             Test_Mcp_Server_JsonRpc(sandbox);
@@ -107,8 +108,7 @@ public static class Tests
 
     private static (int exit, string stdout) RunCli(string workDir, params string[] args)
     {
-        System.Console.WriteLine($"[DEBUG RunCli] workDir={workDir}, args={string.Join(" ", args)}");
-        string previous = Directory.GetCurrentDirectory();
+                string previous = Directory.GetCurrentDirectory();
         TextWriter originalOut = Console.Out;
         TextWriter originalErr = Console.Error;
         var outBuf = new StringWriter();
@@ -117,11 +117,9 @@ public static class Tests
         try
         {
             Directory.SetCurrentDirectory(workDir);
-            System.Console.WriteLine($"[DEBUG RunCli] current dir after SetCurrentDirectory={Directory.GetCurrentDirectory()}");
-            System.Console.WriteLine($"[DEBUG RunCli] SPRINT.md exists={File.Exists(Path.Combine(workDir, "docs", "SPRINT.md"))}");
-            int code = Program.Main(args);
-            System.Console.WriteLine($"[DEBUG RunCli] Program.Main returned code={code}");
-            return (code, outBuf.ToString());
+                                    int code = Program.Main(args);
+                        string result = outBuf.ToString();
+                        return (code, result);
         }
         finally
         {
@@ -1605,11 +1603,6 @@ onTaskDone = [
 
         // task done doit échouer car gate-fail (required) échoue
         var (exit, output) = RunCli(dir, "task", "done", "T-01");
-        System.Console.WriteLine($"[DEBUG T56] exit={exit}");
-        System.Console.WriteLine("[DEBUG T56] output:");
-        System.Console.WriteLine(output);
-        System.Console.WriteLine("[DEBUG T56] SPRINT.md:");
-        System.Console.WriteLine(Read(Path.Combine(dir, "docs", "SPRINT.md")));
         Check(exit != 0, "task done échoue (exit ≠ 0) car gate requis échoue");
         Check(output.Contains("✔ verify OK (T-01)", StringComparison.Ordinal), "Couche 1 : verify OK affiché");
         Check(output.Contains("✔ gate: gate-pass OK", StringComparison.Ordinal), "Gate gate-pass OK affiché");
@@ -1642,6 +1635,135 @@ onTaskDone = [
         Check(exit3 == 0, "Sans gates dans sdd.toml : comportement inchangé (rétrocompatibilité)");
         Check(Read(Path.Combine(dir2, "docs", "SPRINT.md")).Contains("- [x] **T-01**", StringComparison.Ordinal),
               "Tâche marquée done sans gates");
+    }
+
+    private static void Test_SprintClose_Gates_OnSprintClose(string sandbox)
+    {
+        Console.WriteLine("T57 — sprint close : requireCleanGitOnSprintClose + gates.onSprintClose — blocage et rollback");
+
+        // Test 1: requireCleanGitOnSprintClose = true avec changements non commités
+        string dir1 = FreshProject(sandbox, "sprintclose-gitdirty");
+        RunCli(dir1, "init", "--name", "gitdirty", "--lang", "fr", "--mode", "agile");
+        RunCli(dir1, "new", "CORE");
+        RunCli(dir1, "sprint", "start", "Test git clean");
+        Git.Run(dir1, "init");
+        Git.Run(dir1, "config", "user.name", "test");
+        Git.Run(dir1, "config", "user.email", "test@test");
+        Git.Run(dir1, "add", "-A");
+        Git.Run(dir1, "commit", "-m", "initial");
+
+        string toml1 = Read(Path.Combine(dir1, "sdd.toml"));
+        toml1 += @"
+
+[gates]
+requireCleanGitOnSprintClose = true
+onSprintClose = [
+  { name = ""sdd-lint"", command = ""sdd lint"", required = true }
+]";
+        File.WriteAllText(Path.Combine(dir1, "sdd.toml"), toml1);
+
+        RunCli(dir1, "task", "add", "UC-CORE01", "Tâche 1", "--verify", "echo ok");
+        RunCli(dir1, "task", "done", "T-01");
+
+        // Créer un fichier non commité
+        File.WriteAllText(Path.Combine(dir1, "fichier_non_commité.txt"), "test");
+
+        var (exit1, output1) = RunCli(dir1, "sprint", "close");
+        Check(exit1 != 0, "sprint close échoue avec git dirty");
+        Check(output1.Contains("changements non commités détectés", StringComparison.Ordinal), "Message git dirty");
+        Check(output1.Contains("NON clôturé", StringComparison.Ordinal), "Message non clôturé");
+        Check(Read(Path.Combine(dir1, "docs", "SPRINT.md")).Contains("- [x] **T-01**", StringComparison.Ordinal),
+              "SPRINT.md NON modifié (rollback)");
+
+        // Test 2: requireCleanGitOnSprintClose = true MAIS répertoire propre + gate qui échoue
+        string dir2 = FreshProject(sandbox, "sprintclose-gatefail");
+        RunCli(dir2, "init", "--name", "gatefail", "--lang", "fr", "--mode", "agile");
+        RunCli(dir2, "new", "CORE");
+        RunCli(dir2, "sprint", "start", "Test gate fail");
+        Git.Run(dir2, "init");
+        Git.Run(dir2, "config", "user.name", "test");
+        Git.Run(dir2, "config", "user.email", "test@test");
+        Git.Run(dir2, "add", "-A");
+        Git.Run(dir2, "commit", "-m", "initial");
+
+        string toml2 = Read(Path.Combine(dir2, "sdd.toml"));
+        toml2 += @"
+
+[gates]
+requireCleanGitOnSprintClose = true
+onSprintClose = [
+  { name = ""sdd-lint"", command = ""sdd lint"", required = true },
+  { name = ""failing-gate"", command = ""exit 1"", required = true }
+]";
+        File.WriteAllText(Path.Combine(dir2, "sdd.toml"), toml2);
+
+        RunCli(dir2, "task", "add", "UC-CORE01", "Tâche 1", "--verify", "echo ok");
+        RunCli(dir2, "task", "done", "T-01");
+
+        // Commit pour avoir un repo propre
+        Git.Run(dir2, "add", "-A");
+        Git.Run(dir2, "commit", "-m", "chore: commit avant sprint close");
+
+        var (exit2, output2) = RunCli(dir2, "sprint", "close");
+                        System.Console.WriteLine(output2);
+        Check(exit2 != 0, "sprint close échoue car gate requis échoue");
+        Check(output2.Contains("✔ git status --porcelain : répertoire propre", StringComparison.Ordinal), "Git clean OK");
+        Check(output2.Contains("✔ gate: sdd-lint OK", StringComparison.Ordinal), "sdd-lint OK");
+        Check(output2.Contains("✖ gate: failing-gate ÉCHEC", StringComparison.Ordinal), "Gate failing-gate ÉCHEC");
+        Check(output2.Contains("NON clôturé (gate requis échoué)", StringComparison.Ordinal), "Message non clôturé");
+        Check(Read(Path.Combine(dir2, "docs", "SPRINT.md")).Contains("- [x] **T-01**", StringComparison.Ordinal),
+              "SPRINT.md NON modifié (rollback)");
+
+        // Test 3: Tout passe - sprint close réussi
+        string dir3 = FreshProject(sandbox, "sprintclose-success");
+        RunCli(dir3, "init", "--name", "success", "--lang", "fr", "--mode", "agile");
+        RunCli(dir3, "new", "CORE");
+        RunCli(dir3, "sprint", "start", "Test success");
+        Git.Run(dir3, "init");
+        Git.Run(dir3, "config", "user.name", "test");
+        Git.Run(dir3, "config", "user.email", "test@test");
+        Git.Run(dir3, "add", "-A");
+        Git.Run(dir3, "commit", "-m", "initial");
+
+        string toml3 = Read(Path.Combine(dir3, "sdd.toml"));
+        toml3 += @"
+
+[gates]
+requireCleanGitOnSprintClose = true
+onSprintClose = [
+  { name = ""sdd-lint"", command = ""sdd lint"", required = true },
+  { name = ""optional-gate"", command = ""exit 1"", required = false }
+]";
+        File.WriteAllText(Path.Combine(dir3, "sdd.toml"), toml3);
+
+        RunCli(dir3, "task", "add", "UC-CORE01", "Tâche 1", "--verify", "echo ok");
+        RunCli(dir3, "task", "done", "T-01");
+
+        Git.Run(dir3, "add", "-A");
+        Git.Run(dir3, "commit", "-m", "chore: commit avant sprint close");
+
+        var (exit3, output3) = RunCli(dir3, "sprint", "close");
+        Check(exit3 == 0, "sprint close réussit");
+        Check(output3.Contains("✔ git status --porcelain : répertoire propre", StringComparison.Ordinal), "Git clean OK");
+        Check(output3.Contains("✔ gate: sdd-lint OK", StringComparison.Ordinal), "sdd-lint OK");
+        Check(output3.Contains("✖ gate: optional-gate ÉCHEC", StringComparison.Ordinal), "Gate optionnel ÉCHEC");
+        Check(output3.Contains("gate non requis — poursuite malgré l'échec", StringComparison.Ordinal), "Poursuite gate optionnel");
+        Check(output3.Contains("clôturé S-01", StringComparison.Ordinal), "Sprint clôturé");
+        Check(!Read(Path.Combine(dir3, "docs", "SPRINT.md")).Contains("- [x] **T-01**", StringComparison.Ordinal),
+              "SPRINT.md réinitialisé (sprint vide)");
+
+        // Test 4: Sans gates (rétrocompatibilité)
+        string dir4 = FreshProject(sandbox, "sprintclose-nogates");
+        RunCli(dir4, "init", "--name", "nogates", "--lang", "fr", "--mode", "agile");
+        RunCli(dir4, "new", "CORE");
+        RunCli(dir4, "sprint", "start", "Sans gates");
+        RunCli(dir4, "task", "add", "UC-CORE01", "Tâche 1", "--verify", "echo ok");
+        RunCli(dir4, "task", "done", "T-01");
+
+        var (exit4, _) = RunCli(dir4, "sprint", "close");
+        Check(exit4 == 0, "Sans gates dans sdd.toml : comportement inchangé (rétrocompatibilité)");
+        Check(!Read(Path.Combine(dir4, "docs", "SPRINT.md")).Contains("- [x] **T-01**", StringComparison.Ordinal),
+              "SPRINT.md réinitialisé");
     }
 
     private static void Test_Next_BacklogFlow_Json(string sandbox)
