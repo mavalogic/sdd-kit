@@ -36,6 +36,13 @@ Construite empiriquement sur plus de 50 sessions agent↔responsable : l'intenti
   - `sdd adopt --projet <nom> --lang fr|en|es [--mode classic|agile]`
   - Doctrines (`DOCTRINE.{fr,en,es}.md`), templates et arbitre de règles prennent en charge FR, EN et ES.
 
+## À quoi sert `sdd-kit` pour un développeur
+
+CLI locale et sans dépendance (.NET 10, MIT) qui transforme le Développement Piloté par les Spécifications (SDD) en infrastructure de dépôt. Structure votre projet, impose des Quality Gates sur chaque tâche et sprint, conserve les décisions humaines et la traçabilité `REQ ↔ commit ↔ test` dans Git, et relie votre éditeur IA pour déléguer backlog, tâches et sprints depuis le chat — sans saisir de commandes SDD dans le terminal.
+
+**Fait :** structure les projets, exécute `verify:` et les gates, génère briefs (`sdd agent-brief`) et fichiers de connexion IA (`sdd harness`), expose un serveur MCP intégré (`sdd mcp`), tout en local, zéro télémétrie.
+**Ne fait pas :** écrire la logique métier ou la prose de spécification, compiler ou tester votre code, remplacer Jira/Azure DevOps, faire office de linter général ou d'outil de déploiement.
+
 ## Commandes
 
 | Commande | Ce qu'elle fait |
@@ -93,3 +100,10 @@ Récupérez `sdd.<version>.nupkg` depuis les [releases GitHub](https://github.co
 ```bash
 dotnet tool install -g --add-source . sdd
 ```
+
+> [!NOTE]
+> Après l'installation, il n'est pas nécessaire de saisir les commandes SDD (`sdd task add`, `sdd backlog add`, `sdd sprint start`, …) manuellement dans le terminal. Exécutez `sdd harness all` une fois (ou passez `--harness all` à `sdd init`/`sdd adopt`), et la CLI écrit les règles de connexion pour votre éditeur (AGENTS.md, CLAUDE.md, Cursor, Copilot). Ensuite, demandez simplement au modèle depuis votre chat : "ajoute une tâche", "crée un élément de backlog", "ferme le sprint". Le modèle l'exécute via le serveur MCP intégré (`sdd mcp`) — aucune commande de terminal requise.
+
+## Intégration Visual Studio Professional / Entreprise
+
+`sdd` s'installe comme outil .NET global, donc il fonctionne depuis n'importe quel terminal, y compris le terminal intégré et la Console du Gestionnaire de Paquets de Visual Studio. Visual Studio 2022 (17.14 ou version ultérieure) prend en charge MCP nativement pour le mode agent de GitHub Copilot : exécutez `sdd mcp` et connectez-le à Copilot dans VS via un fichier `mcp.json` afin que l'agent puisse invoquer les opérations SDD (`sdd_next`, `sdd_backlog_add`, `sdd_task_done`, …) directement depuis l'IDE. Exécutez `sdd harness all` une fois pour générer `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/sdd.mdc` et les instructions Copilot qui guident l'agent dans Visual Studio.

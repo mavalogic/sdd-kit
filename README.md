@@ -39,6 +39,13 @@ Built empirically over 50+ agent↔owner sessions: verifiable intent before code
   - `sdd adopt --projet <name> --lang fr|en|es [--mode classic|agile]`
   - All doctrines (`DOCTRINE.{fr,en,es}.md`), templates, and lint checks support FR, EN, and ES.
 
+## What `sdd-kit` does for a developer
+
+A local, zero-dependency CLI (.NET 10, MIT) that turns Spec-Driven Development into repository infrastructure. It scaffolds your project, enforces quality gates on every task and sprint, keeps human decisions and `REQ ↔ commit ↔ test` traceability in Git, and connects your AI editor so you can delegate backlog items, tasks, and sprints from chat — without typing SDD commands in the terminal.
+
+**Does:** scaffolds projects, runs `verify:` commands and gates, generates agent briefs (`sdd agent-brief`) and AI-editor connection files (`sdd harness`), exposes a built-in MCP server (`sdd mcp`), stays 100 % local with zero telemetry.
+**Does not:** write business logic or spec prose, compile or test your project code, replace Jira/Azure DevOps, act as a general code linter or deployment tool.
+
 ## Commands
 
 | Command | What it does |
@@ -107,3 +114,10 @@ Download `sdd.<version>.nupkg` from [GitHub Releases](https://github.com/mavalog
 ```bash
 dotnet tool install -g --add-source . sdd
 ```
+
+> [!NOTE]
+> After installing, you don't need to type SDD commands (`sdd task add`, `sdd backlog add`, `sdd sprint start`, …) manually in the terminal. Run `sdd harness all` once (or pass `--harness all` to `sdd init`/`sdd adopt`), and the CLI writes the AI-connection rules for your editor (AGENTS.md, CLAUDE.md, Cursor, Copilot). From then on, just ask the model from your chat: "add a task", "create a backlog item", "close the sprint". The model runs it via the built-in MCP server (`sdd mcp`) — no terminal commands needed.
+
+## Visual Studio Professional / Enterprise integration
+
+`sdd` installs as a global .NET tool, so it works from any terminal, including Visual Studio's integrated terminal and Package Manager Console. Visual Studio 2022 (17.14 or later) has native MCP support for GitHub Copilot agent mode: run `sdd mcp` and connect it to Copilot in VS via an `mcp.json` file so the agent can invoke SDD operations (`sdd_next`, `sdd_backlog_add`, `sdd_task_done`, …) directly from the IDE. Run `sdd harness all` once to generate `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/sdd.mdc` and Copilot instructions that guide the agent inside Visual Studio.
