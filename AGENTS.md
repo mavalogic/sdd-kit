@@ -1,4 +1,4 @@
-# AGENTS.md — sdd-kit (v1.3.0)
+# AGENTS.md — sdd-kit
 
 > **Esto es un índice, no la historia.** Estado actual → `docs/AGENT_STATE.md`.
 
@@ -21,15 +21,15 @@ El modelo tiene **65 536 tokens** y el prompt **no se trunca**.
 - **Mensajes CLI**: ayuda `sdd help`, briefs ágiles y dashboard localizados FR/EN/ES según `sdd.toml` `[projet] lang`
 - **Dashboard ASCII**: trilingüe FR/EN/ES según `sdd.toml` `[projet] lang` (en ambos modos `classic` y `agile`) + `--json`
 - **Dogfood**: sdd se usa en otros proyectos — nunca romper la CLI existente
-- **Distribution**: `nupkg/sdd.1.3.0.nupkg` + `.github/workflows/release.yml` (binarios standalone osx-arm64/linux-x64/win-x64) — licencia MIT
+- **Distribution**: `nupkg/sdd.*.nupkg` + `.github/workflows/release.yml` (binarios standalone osx-arm64/linux-x64/win-x64) — licencia MIT
 
 ## Arquitectura
 
-- **CLI**: `dotnet` / C# (`net10.0`, cero dependencias NuGet, compatible AOT/trimming) → `sdd.1.3.0.nupkg`
+- **CLI**: `dotnet` / C# (`net10.0`, cero dependencias NuGet, compatible AOT/trimming) → `sdd.*.nupkg`
 - **MCP**: servidor JSON-RPC 2.0 stdio integrado (`sdd mcp`)
 - **Tests**: runner C# integrado sin dependencias (`dotnet run --project tests/Sdd.Tests`, 393 assertions)
 - **Config**: `sdd.toml` (`[projet] lang = "fr"|"en"|"es"`, `mode = "classic"|"agile"`)
-- **Dogfood**: otros proyectos vendorizan `tools/sdd/sdd.1.3.0.nupkg`
+- **Dogfood**: otros proyectos vendorizan `tools/sdd/sdd.*.nupkg`
 
 ## Servicios
 

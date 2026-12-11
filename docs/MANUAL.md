@@ -169,7 +169,7 @@ sdd agent-brief SPEC-BILLING P1 --pour agent         # phase-level agent brief
 
 ---
 
-## Quality Gates (Agile mode) — v1.3+
+## Quality Gates (Agile mode)
 
 ### Two-Layer Task Verification (`sdd task done`)
 When `sdd task done <T-ID>` runs, it executes two sequential layers:
@@ -246,7 +246,7 @@ Unused waivers trigger `SDD-W001` so exceptions never rot silently.
 
 ---
 
-## 7. Executable Verification, Daily Flow, Harnesses & Built-in MCP (v1.3)
+## 7. Executable Verification, Daily Flow, Harnesses & Built-in MCP
 
 ### Real executable task verification
 - `sdd task verify T-01` — runs the task's `verify:` command without closing it.

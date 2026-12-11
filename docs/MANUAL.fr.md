@@ -91,7 +91,7 @@ Voir aussi : [Manual en español](MANUAL.es.md) · [English manual](MANUAL.md).
 
 ---
 
-## Quality Gates (mode Agile) — v1.3+
+## Quality Gates (mode Agile)
 
 ### Vérification en deux couches (`sdd task done`)
 Quand `sdd task done <T-ID>` s'exécute, il lance deux couches séquentielles :
@@ -143,7 +143,7 @@ Ajoute `qa: { active: true/false, openP0: N, openP1: N, openP2: N, resolved: N }
 
 ---
 
-## 5. Vérification exécutable, Harnesses IA et serveur MCP (v1.3)
+## 5. Vérification exécutable, Harnesses IA et serveur MCP
 
 - **Vérification réelle** : `sdd task verify T-01` exécute la commande `verify:` ; `sdd task done T-01` l'exécute automatiquement et bloque la clôture en cas d'échec (`--no-verify` pour contourner explicitement).
 - **Flux quotidien & JSON** : `sdd init -y --mode agile --harness all`, `sdd next [--json]`, `sdd backlog list|done|promote`, `sdd status --json`, `sdd lint --json`.

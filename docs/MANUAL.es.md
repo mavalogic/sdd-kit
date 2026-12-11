@@ -169,7 +169,7 @@ sdd agent-brief SPEC-FACTURACION P1 --pour agente    # brief clásico de fase
 
 ---
 
-## Quality Gates (modo Ágil) — v1.3+
+## Quality Gates (modo Ágil)
 
 ### Verificación en dos capas (`sdd task done`)
 Cuando `sdd task done <T-ID>` se ejecuta, lanza dos capas secuenciales:
@@ -256,7 +256,7 @@ Un waiver que deja de coincidir con algún hallazgo genera un aviso `SDD-W001` p
 
 ---
 
-## 8. Verificación ejecutable, flujo diario, Harnesses y servidor MCP (v1.3)
+## 8. Verificación ejecutable, flujo diario, Harnesses y servidor MCP
 
 ### Verificación real de tareas
 - `sdd task verify T-01` — ejecuta el comando `verify:` sin cerrar la tarea.

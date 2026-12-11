@@ -5,7 +5,7 @@
 
 **Spec-Driven Development, made executable.** A doctrine pack + CLI that turns the SDD methodology into infrastructure: canonical templates, a rules referee, repo memory, bounded-agent briefs, and a brownfield on-ramp. Every project that follows the tool gets SDD for free; every project that drifts knows it immediately.
 
-Spec: `docs/specs/SPEC-OUTIL-SDD.md` (v1.1, FR) · License MIT · .NET 10 dotnet tool · **zero NuGet dependencies** (BCL only).
+Spec: `docs/specs/SPEC-OUTIL-SDD.md` (FR) · License MIT · .NET 10 dotnet tool · **zero NuGet dependencies** (BCL only).
 
 > **Manuals**: [English Manual](docs/MANUAL.md) · [Manuel en Français](docs/MANUAL.fr.md) · [Manual en Español](docs/MANUAL.es.md) · [`README.fr.md`](README.fr.md) · [`README.es.md`](README.es.md).
 
